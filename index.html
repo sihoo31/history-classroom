@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>온라인 3D 역사 체험교실 - 한국사 탐구관</title>
+    <title>해빛중학교 온라인 3D 역사 체험교실 - 한국사 탐구관</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Three.js (r128) -->
@@ -18,2232 +18,1602 @@
             background-color: #111827;
             user-select: none;
         }
-        #canvas-container {
-            width: 100vw;
-            height: 100vh;
-            display: block;
+        .handwriting {
+            font-family: 'Nanum+Pen+Script', cursive;
         }
-        /* 화면 중앙 조준점 */
         #crosshair {
             position: fixed;
             top: 50%;
             left: 50%;
-            width: 14px;
-            height: 14px;
+            width: 10px;
+            height: 10px;
+            border: 2px solid rgba(255, 255, 255, 0.9);
+            border-radius: 50%;
             transform: translate(-50%, -50%);
             pointer-events: none;
             z-index: 20;
-            transition: all 0.15s ease;
-        }
-        #crosshair::before, #crosshair::after {
-            content: '';
-            position: absolute;
-            background: rgba(255, 255, 255, 0.9);
-            box-shadow: 0 0 4px rgba(0, 0, 0, 0.85);
-            transition: all 0.15s ease;
-        }
-        #crosshair::before {
-            top: 6px;
-            left: 0;
-            width: 14px;
-            height: 2px;
-        }
-        #crosshair::after {
-            top: 0;
-            left: 6px;
-            width: 2px;
-            height: 14px;
+            box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+            transition: transform 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
         }
         #crosshair.active {
-            width: 26px;
-            height: 26px;
-            border: 2px solid #fbbf24;
-            border-radius: 50%;
-            background: rgba(251, 191, 36, 0.22);
+            transform: translate(-50%, -50%) scale(1.7);
+            background-color: rgba(251, 191, 36, 0.9);
+            border-color: #fef08a;
         }
-        #crosshair.active::before, #crosshair.active::after {
-            background: #fbbf24;
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
         }
-        #crosshair.active::before { top: 10px; left: 4px; width: 14px; }
-        #crosshair.active::after { top: 4px; left: 10px; height: 14px; }
-
-        /* 코르크 게시판 배경 */
-        .cork-bg {
-            background-color: #c68b59;
-            background-image: radial-gradient(#a66e38 1px, transparent 1px), radial-gradient(#d89e6c 1px, #c68b59 1px);
-            background-size: 20px 20px;
-            background-position: 0 0, 10px 10px;
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.5);
+            border-radius: 9999px;
         }
-
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.08);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .float-slow {
+            animation: floatSlow 3s ease-in-out infinite;
+        }
     </style>
 </head>
 <body>
+    <!-- 3D 캔버스 컨테이너 -->
+    <div id="canvas-container" class="fixed inset-0 z-0"></div>
 
-    <!-- 3D 교실 캔버스 -->
-    <div id="canvas-container"></div>
-
-    <!-- 화면 중앙 조준점 -->
-    <div id="crosshair"></div>
-
-    <!-- 상호작용 안내 툴팁 ([F] 키) -->
-    <div id="interact-prompt" class="hidden fixed bottom-24 left-1/2 transform -translate-x-1/2 z-20 pointer-events-none animate-bounce">
-        <div class="bg-slate-900/90 backdrop-blur-md text-white px-5 py-2.5 rounded-full border-2 border-amber-400 shadow-2xl flex items-center gap-3">
-            <span class="bg-amber-400 text-slate-950 font-black px-2.5 py-0.5 rounded-md text-sm shadow">F</span>
-            <span id="interact-label" class="font-bold text-sm md:text-base tracking-wide">자세히 살펴보기</span>
-        </div>
-    </div>
-
-    <!-- 상단 온라인 교실 상태바 -->
-    <header class="fixed top-0 left-0 right-0 z-30 p-3 md:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div class="bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-2xl border border-slate-700/80 shadow-lg flex items-center gap-3 pointer-events-auto">
-            <div class="flex items-center gap-2">
-                <span class="relative flex h-3 w-3">
-                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                    <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+    <!-- 시작 화면 오버레이 -->
+    <div id="start-screen" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-white/15 text-white max-w-lg w-full rounded-3xl p-6 md:p-8 shadow-2xl space-y-5">
+            <div class="flex items-center justify-between gap-2">
+                <span class="px-3 py-1 rounded-full bg-amber-400/20 text-amber-300 text-xs font-bold border border-amber-300/30">
+                    해빛중학교 · 2학년 3반
                 </span>
-                <span class="font-bold text-sm md:text-base text-amber-300">온라인 역사 체험교실</span>
+                <span class="text-xs text-slate-400 font-mono" id="start-room-badge">교실코드: HIST-2026</span>
             </div>
-            <span class="text-slate-500">|</span>
-            <div class="text-xs md:text-sm text-slate-300 flex items-center gap-1.5">
-                <span>교실코드:</span>
-                <button onclick="openOnlineModal()" id="room-code-display" title="교실 코드 변경 및 온라인 초대 링크 열기"
-                    class="bg-slate-800 hover:bg-slate-700 px-2 py-0.5 rounded text-emerald-300 font-mono font-bold border border-emerald-500/30 transition cursor-pointer">HIST-2026</button>
-                <button onclick="copyRoomInvite()" title="온라인 접속 링크 복사"
-                    class="ml-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-0.5 rounded text-xs transition flex items-center gap-1 cursor-pointer">
-                    🔗 링크복사
+            <div class="space-y-2">
+                <h1 class="text-2xl md:text-3xl font-black tracking-tight text-white">
+                    온라인 3D 역사 체험교실 🏛️
+                </h1>
+                <p class="text-xs md:text-sm text-slate-300 leading-relaxed">
+                    교실 속 한국사 유물과 시대·사료 탐구를 즐기고, 복도·계단·엘리베이터를 거쳐 운동장과 <strong class="text-amber-300">해빛24 편의점</strong>까지 자유롭게 걸어 다녀 보세요!
+                </p>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5 text-xs bg-slate-800/80 border border-white/10 rounded-2xl p-3.5">
+                <div><strong class="text-amber-300">W A S D / 방향키</strong> : 걷기 이동</div>
+                <div><strong class="text-amber-300">Shift</strong> : 빠르게 달리기</div>
+                <div><strong class="text-amber-300">클릭 / 드래그</strong> : 360° 시점 회전</div>
+                <div><strong class="text-amber-300">ESC</strong> : 마우스 커서 꺼내기</div>
+                <div class="col-span-2"><strong class="text-amber-300">Space</strong> : 점프 · <strong class="text-amber-300">F</strong> : 유물 탐구·문·선생님·편의점 구매</div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-3 pt-1">
+                <input id="start-nickname-input" type="text" maxlength="12" placeholder="내 이름/닉네임 (예: 시후)"
+                    class="flex-1 bg-slate-800 border border-white/15 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-amber-400">
+                <button onclick="enterClassroomFromStart()"
+                    class="bg-amber-400 hover:bg-amber-300 text-slate-950 font-black px-6 py-3 rounded-xl text-sm shadow-lg cursor-pointer transition">
+                    체험 시작하기 ▶
                 </button>
             </div>
         </div>
+    </div>
 
-        <div class="bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-2xl border border-slate-700/80 shadow-lg flex items-center gap-3 pointer-events-auto">
-            <div class="flex items-center gap-2 text-xs md:text-sm">
-                <span class="bg-indigo-600 text-white w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs">학</span>
-                <input id="nickname-input" type="text" value="역사탐험가" maxlength="10" onchange="saveNickname()"
-                    class="bg-slate-800 border border-slate-600 rounded px-2 py-0.5 text-white w-24 text-xs focus:outline-none focus:border-amber-400" title="닉네임 변경">
-                <button onclick="openOnlineModal()" class="hidden sm:inline text-emerald-400 hover:text-emerald-300 text-xs font-medium cursor-pointer">● 온라인 연결됨</button>
+    <!-- 중앙 조준점 -->
+    <div id="crosshair"></div>
+
+    <!-- 상단 HUD -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div class="pointer-events-auto flex flex-wrap items-center gap-2 bg-slate-900/85 text-white px-3.5 py-2 rounded-2xl border border-white/15 shadow-xl backdrop-blur-md">
+            <span class="text-lg">🏛️</span>
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="font-black text-sm tracking-tight">해빛중학교 · 3D 역사교실</span>
+                    <span id="zone-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                        역사 체험교실 (2-3)
+                    </span>
+                </div>
+                <div class="text-[11px] text-slate-300 flex flex-wrap items-center gap-2 mt-0.5">
+                    <span>교실코드: <strong id="hud-room-code" class="text-amber-300 font-mono">HIST-2026</strong></span>
+                    <span>·</span>
+                    <span>참가자: <strong id="hud-nickname" class="text-sky-300">탐구학생</strong></span>
+                    <span>·</span>
+                    <span>탐구도감: <strong id="hud-codex" class="text-purple-300">0/5</strong></span>
+                </div>
             </div>
-            <button onclick="openBoardModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-3 py-1 rounded-xl text-xs transition shadow cursor-pointer">
-                📌 뒷면 게시판 열기
+        </div>
+
+        <div class="pointer-events-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div class="bg-amber-400 text-slate-950 font-black px-3 py-2 rounded-xl text-xs sm:text-sm shadow-lg flex items-center gap-1.5">
+                <span>💰</span>
+                <span id="hud-coins">5,000원</span>
+            </div>
+            <button onclick="openBagModal()" class="bg-slate-900/85 hover:bg-slate-800 text-white border border-white/15 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-lg backdrop-blur-md cursor-pointer transition">
+                🎒 가방 (<span id="hud-bag-count">0</span>)
             </button>
-            <button onclick="toggleHelpOverlay()" class="bg-slate-700 hover:bg-slate-600 text-white px-2.5 py-1 rounded-xl text-xs transition cursor-pointer">
-                ❓ 조작법
+            <button onclick="openBoardModal()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3 py-2 rounded-xl text-xs sm:text-sm font-black shadow-lg cursor-pointer transition">
+                📌 뒷면 게시판 (<span id="hud-board-count">0</span>)
+            </button>
+            <button onclick="openShareModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-lg cursor-pointer transition">
+                🔗 교실 공유
             </button>
         </div>
     </header>
 
-    <!-- 좌측 하단 미니맵 및 조작 가이드 -->
-    <div class="fixed bottom-4 left-4 z-20 pointer-events-none flex flex-col gap-2">
-        <div class="bg-slate-900/80 backdrop-blur-md p-2.5 rounded-2xl border border-slate-700/70 shadow-xl hidden sm:block">
-            <div class="text-[11px] text-slate-300 font-bold mb-1 text-center">교실 평면도 (현재 위치)</div>
-            <canvas id="minimap-canvas" width="150" height="120" class="rounded-lg bg-slate-800 border border-slate-600"></canvas>
+    <!-- 구역별 미니맵 (좌측 하단) -->
+    <aside class="fixed bottom-4 left-4 z-20 bg-slate-900/85 border border-white/15 rounded-2xl p-2.5 text-white shadow-2xl backdrop-blur-md">
+        <div class="flex items-center justify-between text-[10px] text-slate-300 mb-1.5 px-0.5">
+            <span id="minimap-title" class="font-bold text-amber-300">미니맵 · 역사교실</span>
+            <span id="minimap-coords" class="font-mono text-slate-400">0, 0</span>
         </div>
-        <div class="bg-slate-900/80 backdrop-blur-md text-slate-200 px-3.5 py-2 rounded-xl border border-slate-700/70 text-xs shadow-lg">
-            <div class="flex flex-wrap gap-x-3 gap-y-1">
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-amber-300 font-bold">W A S D</kbd> 이동</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-amber-300 font-bold">마우스</kbd> 둘러보기</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-amber-300 font-bold">Space</kbd> 점프</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-amber-300 font-bold">F</kbd> 상호작용</span>
-                <span><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-amber-300 font-bold">ESC</kbd> 마우스 커서</span>
-            </div>
-        </div>
+        <canvas id="minimap-canvas" width="148" height="148" class="rounded-xl bg-slate-950/90 border border-white/10 block"></canvas>
+    </aside>
+
+    <!-- 조작 안내 (우측 하단) -->
+    <aside class="fixed bottom-4 right-4 z-20 hidden sm:block bg-slate-900/80 text-slate-200 border border-white/15 rounded-2xl px-3.5 py-2.5 text-[11px] leading-relaxed shadow-xl backdrop-blur-md pointer-events-none">
+        <div class="font-bold text-amber-300 mb-1">조작 안내</div>
+        <div><span class="text-white font-bold">W A S D / 방향키</span> : 걷기 · <span class="text-amber-300 font-bold">Shift</span> : 달리기</div>
+        <div><span class="text-white font-bold">마우스 클릭 / 드래그</span> : 360° 시점 회전</div>
+        <div><span class="text-white font-bold">ESC</span> : 마우스 커서 꺼내기 (버튼 클릭용)</div>
+        <div><span class="text-white font-bold">Space</span> : 점프 · <span class="text-amber-300 font-bold">F</span> : 상호작용/구매</div>
+    </aside>
+
+    <!-- 상호작용 프롬프트 -->
+    <div id="interact-prompt" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 hidden bg-slate-950/90 text-white border border-amber-400/60 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-2xl backdrop-blur-md pointer-events-none flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-black text-xs">F</span>
+        <span id="interact-text">상호작용하기</span>
     </div>
 
-    <!-- 모바일 터치 컨트롤 -->
-    <div id="mobile-controls" class="fixed bottom-4 right-4 z-30 flex md:hidden flex-col gap-2">
-        <div class="grid grid-cols-3 gap-1.5 w-32">
-            <div></div>
-            <button ontouchstart="mobileMove('forward', true)" ontouchend="mobileMove('forward', false)" class="bg-slate-800/80 text-white p-3 rounded-xl border border-slate-600 active:bg-amber-500">▲</button>
-            <div></div>
-            <button ontouchstart="mobileMove('left', true)" ontouchend="mobileMove('left', false)" class="bg-slate-800/80 text-white p-3 rounded-xl border border-slate-600 active:bg-amber-500">◀</button>
-            <button onclick="triggerInteraction()" class="bg-amber-500 text-slate-950 font-black p-3 rounded-xl shadow">F</button>
-            <button ontouchstart="mobileMove('right', true)" ontouchend="mobileMove('right', false)" class="bg-slate-800/80 text-white p-3 rounded-xl border border-slate-600 active:bg-amber-500">▶</button>
-            <div></div>
-            <button ontouchstart="mobileMove('backward', true)" ontouchend="mobileMove('backward', false)" class="bg-slate-800/80 text-white p-3 rounded-xl border border-slate-600 active:bg-amber-500">▼</button>
-            <div></div>
-        </div>
+    <!-- 토스트 알림 -->
+    <div id="toast-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900/95 text-amber-200 border border-amber-400/40 px-4 py-2 rounded-full text-xs sm:text-sm font-bold shadow-2xl backdrop-blur-md">
     </div>
 
-    <!-- 토스트 알림 컨테이너 -->
-    <div id="toast-container" class="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none"></div>
-
-    <!-- 시작 안내 오버레이 -->
-    <div id="start-overlay" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full p-6 md:p-8 shadow-2xl border border-slate-200 text-center">
-            <div class="inline-flex items-center gap-2 bg-amber-100 text-amber-800 px-3 py-1 rounded-full text-xs font-bold mb-3">
-                🏫 3D 메타버스 한국사 체험학습관
-            </div>
-            <h1 class="text-2xl md:text-3xl font-black text-slate-900 mb-2">온라인 역사 체험교실</h1>
-            <p class="text-slate-600 text-sm md:text-base mb-6 leading-relaxed">
-                일반 교실과 같은 3D 공간을 1인칭으로 걸어 다니며<br>
-                <b>역사 유물과 칠판</b>을 살펴보고, <b>뒷면 게시판</b>에 폴더·사진·그림·파일을 붙여보세요!
-            </p>
-
-            <div class="grid grid-cols-2 gap-3 text-left bg-slate-50 p-4 rounded-2xl border border-slate-200 mb-6 text-xs md:text-sm">
-                <div class="flex items-center gap-2.5">
-                    <span class="bg-slate-800 text-amber-300 font-bold px-2 py-1 rounded">WASD</span>
-                    <span class="text-slate-700 font-medium">교실 걸어다니기</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="bg-slate-800 text-amber-300 font-bold px-2 py-1 rounded">마우스</span>
-                    <span class="text-slate-700 font-medium">1인칭 시점 회전</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="bg-amber-500 text-slate-950 font-black px-2.5 py-1 rounded">F 키</span>
-                    <span class="text-slate-700 font-medium">유물 학습 / 게시판 열기</span>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <span class="bg-slate-800 text-amber-300 font-bold px-2 py-1 rounded">ESC</span>
-                    <span class="text-slate-700 font-medium">마우스 커서 꺼내기</span>
-                </div>
-            </div>
-
-            <button id="enter-classroom-btn" onclick="enterClassroom()"
-                class="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-black text-base md:text-lg rounded-2xl shadow-lg shadow-amber-500/30 transition transform hover:-translate-y-0.5 cursor-pointer">
-                🚪 교실 안으로 입장하기
-            </button>
-            <p class="text-xs text-slate-400 mt-3">입장 후 화면을 클릭하면 마우스로 자유롭게 둘러볼 수 있습니다.</p>
-        </div>
-    </div>
-
-    <!-- [모달 1] 역사 유물 학습 모달 -->
-    <div id="history-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
-            <div class="bg-gradient-to-r from-slate-800 to-slate-900 text-white px-6 py-4 flex items-center justify-between">
-                <div class="flex items-center gap-3">
-                    <span id="hm-badge" class="bg-amber-400 text-slate-950 text-xs font-black px-2.5 py-1 rounded-lg">국보</span>
-                    <h2 id="hm-title" class="text-lg md:text-xl font-bold">역사 자료</h2>
-                </div>
-                <button onclick="closeAllModals()" class="text-slate-300 hover:text-white bg-slate-700/70 hover:bg-slate-600 w-8 h-8 rounded-full flex items-center justify-center font-bold transition cursor-pointer">✕</button>
-            </div>
-
-            <div class="p-6 overflow-y-auto space-y-5">
-                <div class="flex flex-col md:flex-row gap-5 items-center bg-amber-50/70 p-4 rounded-2xl border border-amber-200/80">
-                    <div class="relative w-[220px] h-[160px] rounded-xl shadow-md bg-white border border-amber-200 shrink-0 overflow-hidden flex items-center justify-center">
-                        <img id="artifact-preview-img" src="" alt="유물 사진" class="w-full h-full object-cover hidden">
-                        <canvas id="artifact-preview-canvas" width="220" height="160" class="w-full h-full"></canvas>
-                        <a id="artifact-naver-link" href="#" target="_blank" rel="noopener noreferrer"
-                           class="absolute bottom-1.5 right-1.5 bg-emerald-600/90 hover:bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded-md shadow transition">
-                            N 네이버 더보기
-                        </a>
-                    </div>
-                    <div class="space-y-2 text-sm">
-                        <div class="flex flex-wrap gap-2">
-                            <span class="bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700">📅 시대: <span id="hm-era" class="text-amber-700"></span></span>
-                            <span class="bg-white border border-slate-200 px-2.5 py-1 rounded-lg text-xs font-bold text-slate-700">📍 분류: <span id="hm-category" class="text-indigo-700"></span></span>
-                        </div>
-                        <p id="hm-summary" class="text-slate-700 leading-relaxed font-medium"></p>
-                    </div>
-                </div>
-
+    <!-- 1. 유물 & 역사 탐구 모달 -->
+    <div id="artifact-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 max-w-2xl w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div class="bg-gradient-to-r from-amber-800 via-amber-700 to-yellow-700 text-white px-6 py-4 flex items-center justify-between">
                 <div>
-                    <h3 class="text-sm font-black text-slate-800 mb-2 flex items-center gap-1.5">
-                        <span>📖</span> 핵심 역사 탐구 노트
-                    </h3>
-                    <div id="hm-details" class="text-sm text-slate-600 leading-relaxed space-y-2 bg-slate-50 p-4 rounded-2xl border border-slate-200"></div>
+                    <span id="art-era" class="text-xs font-bold uppercase tracking-wider bg-black/25 px-2.5 py-0.5 rounded-full">시대</span>
+                    <h2 id="art-title" class="text-xl font-black mt-1">유물 제목</h2>
                 </div>
-
-                <div class="bg-indigo-50/80 p-4 rounded-2xl border border-indigo-200">
-                    <div class="text-xs font-black text-indigo-700 mb-1">💡 역사 퀴즈 체크!</div>
-                    <p id="hm-quiz-q" class="text-sm font-bold text-slate-800 mb-3"></p>
-                    <div id="hm-quiz-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-                    <div id="hm-quiz-feedback" class="hidden mt-2.5 text-xs font-bold px-3 py-2 rounded-xl"></div>
-                </div>
+                <button onclick="closeAllModals()" class="bg-black/25 hover:bg-black/40 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
             </div>
+            <div class="p-6 overflow-y-auto custom-scroll space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+                    <div class="text-xs font-bold text-amber-900">
+                        🔎 탐구 방법 선택: 퀴즈 도전으로 <span class="underline">+500원 해빛코인</span>을 획득해 보세요!
+                    </div>
+                    <div class="flex gap-1.5">
+                        <button id="tab-quiz" onclick="switchArtifactTab('quiz')" class="px-3 py-1.5 rounded-xl text-xs font-black bg-amber-600 text-white cursor-pointer">시대·개념 퀴즈</button>
+                        <button id="tab-clue" onclick="switchArtifactTab('clue')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-amber-900 border border-amber-300 cursor-pointer">사료 단서 분석</button>
+                    </div>
+                </div>
 
-            <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-200 flex justify-end">
-                <button onclick="closeAllModals()" class="bg-slate-900 hover:bg-slate-800 text-white font-bold px-5 py-2 rounded-xl text-sm transition cursor-pointer">
-                    교실로 돌아가기
-                </button>
+                <p id="art-desc" class="text-sm sm:text-base leading-relaxed text-slate-700 bg-slate-50 p-4 rounded-2xl border border-slate-200"></p>
+
+                <div id="art-clue-box" class="hidden bg-indigo-50 border border-indigo-200 rounded-2xl p-4 space-y-2">
+                    <div class="text-xs font-black text-indigo-900">📜 사료/유물 관찰 단서</div>
+                    <p id="art-clue-text" class="text-sm text-indigo-950 leading-relaxed"></p>
+                    <p id="art-clue-tip" class="text-xs text-indigo-700 font-semibold"></p>
+                </div>
+
+                <div id="art-quiz-box" class="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
+                    <div class="font-bold text-amber-950 text-sm">📝 역사 탐구 퀴즈</div>
+                    <p id="art-question" class="font-bold text-slate-800 text-sm sm:text-base"></p>
+                    <div id="art-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                    <div id="art-feedback" class="text-xs sm:text-sm font-bold pt-1"></div>
+                </div>
             </div>
         </div>
     </div>
 
-    <!-- [모달 2] 뒷면 학급 역사 게시판 모달 -->
-    <div id="board-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 md:p-5">
-        <div class="bg-white rounded-3xl max-w-5xl w-full h-[90vh] overflow-hidden shadow-2xl border border-slate-300 flex flex-col">
-            <div class="bg-gradient-to-r from-amber-800 via-amber-700 to-orange-800 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+    <!-- 2. NPC 대화 / 해빛24 편의점 구매 모달 -->
+    <div id="npc-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 max-w-xl w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col">
+            <div id="npc-header" class="bg-gradient-to-r from-emerald-700 to-teal-700 text-white px-6 py-4 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <span class="text-2xl">📌</span>
+                    <span id="npc-avatar" class="text-3xl">👩‍🏫</span>
                     <div>
-                        <h2 class="text-lg md:text-xl font-black tracking-tight">우리 반 역사 탐구 게시판 (뒷면 게시판)</h2>
-                        <p class="text-xs text-amber-100">올린 폴더, 사진, 그림, 파일은 3D 교실 뒷벽에 실시간으로 부착됩니다!</p>
+                        <div id="npc-role" class="text-[11px] font-bold text-emerald-200">역할</div>
+                        <h3 id="npc-name" class="text-lg font-black">이름</h3>
                     </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <button onclick="exportBoardData()" class="bg-amber-950/50 hover:bg-amber-950/80 text-amber-100 border border-amber-400/40 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
-                        📤 게시판 공유(내보내기)
-                    </button>
-                    <label class="bg-amber-950/50 hover:bg-amber-950/80 text-amber-100 border border-amber-400/40 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer">
-                        📥 자료 불러오기
-                        <input type="file" accept=".json" onchange="importBoardData(event)" class="hidden">
-                    </label>
-                    <button onclick="closeAllModals()" class="ml-1 bg-black/30 hover:bg-black/50 text-white w-8 h-8 rounded-full flex items-center justify-center font-bold transition cursor-pointer">✕</button>
-                </div>
+                <button onclick="closeAllModals()" class="bg-black/25 hover:bg-black/40 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
             </div>
-
-            <div class="bg-amber-50 px-5 py-3 border-b border-amber-200 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-1.5 text-sm font-bold text-slate-700">
-                    <button onclick="navigateToFolder('root')" class="hover:text-amber-700 flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-amber-100 transition cursor-pointer">
-                        🏠 전체 게시판
-                    </button>
-                    <span id="folder-breadcrumb" class="flex items-center gap-1.5"></span>
+            <div class="p-6 overflow-y-auto custom-scroll space-y-4">
+                <div class="bg-slate-100 rounded-2xl p-4 text-sm text-slate-800 leading-relaxed border border-slate-200">
+                    <p id="npc-dialogue"></p>
                 </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <button onclick="toggleNewFolderForm()" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-sm transition flex items-center gap-1 cursor-pointer">
-                        📁 새 폴더 만들기
-                    </button>
-                    <label class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-sm transition cursor-pointer flex items-center gap-1">
-                        🖼️ 사진 / 그림 올리기
-                        <input type="file" accept="image/*" multiple onchange="handleFileUpload(event, 'image')" class="hidden">
-                    </label>
-                    <label class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-sm transition cursor-pointer flex items-center gap-1">
-                        📄 문서 / 파일 첨부
-                        <input type="file" multiple onchange="handleFileUpload(event, 'file')" class="hidden">
-                    </label>
-                    <button onclick="toggleNoteForm()" class="bg-rose-500 hover:bg-rose-600 text-white font-bold px-3 py-1.5 rounded-xl text-xs shadow-sm transition flex items-center gap-1 cursor-pointer">
-                        📝 포스트잇 메모 / 그림판
-                    </button>
-                </div>
-            </div>
-
-            <!-- 새 폴더 폼 -->
-            <div id="new-folder-form" class="hidden bg-amber-100/90 px-5 py-3 border-b border-amber-300 flex flex-wrap items-center gap-2">
-                <span class="text-xs font-bold text-amber-900">📁 새 폴더 이름:</span>
-                <input id="new-folder-name" type="text" placeholder="예: 조선시대 답사, 독립운동가 조사..."
-                    class="bg-white border border-amber-400 rounded-xl px-3 py-1.5 text-xs w-64 focus:outline-none">
-                <button onclick="createNewFolder()" class="bg-amber-700 hover:bg-amber-800 text-white font-bold px-3.5 py-1.5 rounded-xl text-xs cursor-pointer">생성</button>
-                <button onclick="toggleNewFolderForm()" class="text-slate-600 hover:text-slate-900 text-xs px-2 py-1 cursor-pointer">취소</button>
-            </div>
-
-            <!-- 새 메모 / 그림판 폼 -->
-            <div id="new-note-form" class="hidden bg-rose-50 px-5 py-4 border-b border-rose-200">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="space-y-2">
-                        <div class="text-xs font-black text-rose-800">📝 역사 메모 / 조사 카드 작성</div>
-                        <input id="note-title" type="text" placeholder="제목 (예: 광개토대왕릉비 요약)" class="w-full bg-white border border-rose-300 rounded-xl px-3 py-1.5 text-xs">
-                        <textarea id="note-content" rows="4" placeholder="게시판에 붙일 역사 조사 내용이나 소감을 적어주세요..." class="w-full bg-white border border-rose-300 rounded-xl px-3 py-2 text-xs"></textarea>
-                        <div class="flex items-center gap-2">
-                            <span class="text-xs text-slate-600">카드 색상:</span>
-                            <button type="button" onclick="selectNoteColor('#fef08a')" class="w-5 h-5 rounded-full bg-yellow-200 border border-slate-400 cursor-pointer"></button>
-                            <button type="button" onclick="selectNoteColor('#bbf7d0')" class="w-5 h-5 rounded-full bg-green-200 border border-slate-400 cursor-pointer"></button>
-                            <button type="button" onclick="selectNoteColor('#bae6fd')" class="w-5 h-5 rounded-full bg-sky-200 border border-slate-400 cursor-pointer"></button>
-                            <button type="button" onclick="selectNoteColor('#fecdd3')" class="w-5 h-5 rounded-full bg-rose-200 border border-slate-400 cursor-pointer"></button>
-                            <button onclick="createTextNote()" class="ml-auto bg-rose-600 hover:bg-rose-700 text-white font-bold px-4 py-1.5 rounded-xl text-xs cursor-pointer">📌 게시판에 붙이기</button>
-                        </div>
-                    </div>
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <span class="text-xs font-black text-rose-800">🎨 직접 그림 그려서 붙이기</span>
-                            <div class="flex items-center gap-1.5">
-                                <input id="draw-color" type="color" value="#1e293b" class="w-5 h-5 rounded cursor-pointer">
-                                <button onclick="clearSketchPad()" class="text-[11px] bg-white border border-slate-300 px-2 py-0.5 rounded hover:bg-slate-100 cursor-pointer">지우기</button>
-                            </div>
-                        </div>
-                        <canvas id="sketch-canvas" width="360" height="115" class="w-full bg-white border border-rose-300 rounded-xl cursor-crosshair touch-none"></canvas>
-                        <div class="flex justify-between items-center">
-                            <input id="sketch-title" type="text" placeholder="그림 제목 (예: 첨성대 스케치)" class="bg-white border border-rose-300 rounded-xl px-2.5 py-1 text-xs w-48">
-                            <button onclick="saveSketchToBoard()" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-1 rounded-xl text-xs cursor-pointer">🖼️ 그림 부착하기</button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 게시판 아이템 그리드 -->
-            <div class="flex-1 cork-bg p-5 overflow-y-auto shadow-inner">
-                <div id="board-items-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></div>
-            </div>
-
-            <div class="bg-slate-100 px-5 py-2.5 border-t border-slate-200 flex justify-between items-center text-xs text-slate-600">
-                <span>💡 폴더·사진·그림·파일을 추가하면 3D 뒷면 게시판에 즉시 반영됩니다.</span>
-                <button onclick="closeAllModals()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-1.5 rounded-xl cursor-pointer">닫기</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- [모달 3] 게시판 아이템 상세 보기 모달 -->
-    <div id="item-viewer-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-2xl flex flex-col">
-            <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <span id="iv-icon">📄</span>
-                    <h3 id="iv-title" class="font-bold text-base">자료 상세 보기</h3>
-                </div>
-                <button onclick="closeItemViewer()" class="bg-slate-700 hover:bg-slate-600 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
-            </div>
-            <div id="iv-body" class="p-6 overflow-y-auto flex-1 flex flex-col items-center justify-center bg-slate-50"></div>
-            <div class="bg-white px-5 py-3 border-t border-slate-200 flex justify-between items-center">
-                <span id="iv-meta" class="text-xs text-slate-500"></span>
-                <div class="flex gap-2">
-                    <a id="iv-download-btn" href="#" download class="hidden bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-4 py-1.5 rounded-xl text-xs">⬇️ 파일 다운로드</a>
-                    <button onclick="closeItemViewer()" class="bg-slate-800 text-white font-bold px-4 py-1.5 rounded-xl text-xs cursor-pointer">닫기</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- [모달 4] 온라인 접속 링크 및 교실 코드 모달 -->
-    <div id="online-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-200 flex flex-col">
-            <div class="bg-gradient-to-r from-emerald-700 to-teal-800 text-white px-6 py-4 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <span class="text-xl">🌐</span>
-                    <h3 class="font-black text-lg">온라인 역사 체험교실 접속 & 공유</h3>
-                </div>
-                <button onclick="closeAllModals()" class="bg-black/25 hover:bg-black/40 w-8 h-8 rounded-full flex items-center justify-center font-bold transition cursor-pointer">✕</button>
-            </div>
-            <div class="p-6 space-y-5 text-sm">
-                <div class="bg-emerald-50 p-4 rounded-2xl border border-emerald-200 space-y-2">
+                <!-- 편의점 상품 목록 -->
+                <div id="store-items-section" class="hidden space-y-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs font-black text-emerald-900">🔗 친구 초대 전용 접속 링크</span>
-                        <span id="hosted-url-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-200/80 text-emerald-900">미리보기/로컬 모드</span>
+                        <span class="font-black text-sm text-slate-800">🏪 해빛24 진열 상품</span>
+                        <span class="text-xs font-bold text-amber-700 bg-amber-100 px-2.5 py-1 rounded-full">
+                            내 지갑: <span id="store-coin-display">5,000원</span>
+                        </span>
                     </div>
-                    <div class="flex gap-2">
-                        <input id="invite-url-input" type="text" readonly
-                            class="flex-1 bg-white border border-emerald-300 rounded-xl px-3 py-2 text-xs font-mono text-slate-700 focus:outline-none">
-                        <button onclick="copyRoomInvite()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs shrink-0 transition cursor-pointer">
-                            링크 복사
-                        </button>
-                        <button onclick="copyBareHttpsUrl()" class="bg-teal-600 hover:bg-teal-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs shrink-0 transition cursor-pointer">
-                            https 주소만 복사
-                        </button>
-                    </div>
-                    <div class="pt-1 border-t border-emerald-200/80 space-y-1.5">
-                        <label for="custom-base-url-input" class="block text-[11px] font-bold text-emerald-900">
-                            🌍 실제 배포한 https:// 웹페이지 주소 설정 (선택)
-                        </label>
-                        <div class="flex gap-2">
-                            <input id="custom-base-url-input" type="url" placeholder="예: https://my-history-class.netlify.app"
-                                class="flex-1 bg-white border border-emerald-300 rounded-xl px-3 py-1.5 text-xs font-mono text-slate-700 focus:outline-none focus:border-emerald-600">
-                            <button onclick="saveCustomBaseUrl()" class="bg-teal-700 hover:bg-teal-800 text-white font-bold px-3 py-1.5 rounded-xl text-xs shrink-0 transition cursor-pointer">
-                                주소 저장
-                            </button>
-                            <button onclick="resetCustomBaseUrl()" class="bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold px-2.5 py-1.5 rounded-xl text-xs shrink-0 transition cursor-pointer">
-                                초기화
-                            </button>
-                        </div>
-                    </div>
-                    <p id="invite-url-help" class="text-[11px] text-emerald-800">배포한 https:// 주소를 저장하면 해당 주소로 초대 링크가 만들어집니다.</p>
+                    <div id="store-items-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
                 </div>
 
-                <div class="space-y-2">
-                    <label class="text-xs font-black text-slate-800 block">🏫 교실 코드 입장 / 새 교실 개설</label>
-                    <div class="flex gap-2">
-                        <input id="room-code-input" type="text" maxlength="16" placeholder="예: HIST-2026"
-                            class="flex-1 bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase focus:outline-none focus:border-emerald-500">
-                        <button onclick="applyRoomCode()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs transition cursor-pointer">
-                            코드 적용
-                        </button>
-                        <button onclick="generateRandomRoomCode()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold px-3 py-2 rounded-xl text-xs transition cursor-pointer">
-                            🎲 새 교실
-                        </button>
-                    </div>
-                </div>
-
-                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="text-xs font-black text-slate-800">📦 학급 게시판 자료 패키지 공유</div>
-                        <div class="text-[11px] text-slate-600 mt-0.5">뒷면 게시판에 붙인 폴더·사진·파일을 JSON 파일로 저장해 공유합니다.</div>
-                    </div>
-                    <button onclick="exportBoardData()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs shrink-0 transition cursor-pointer">
-                        📤 내보내기
+                <div class="flex justify-end pt-1">
+                    <button onclick="closeAllModals()" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold cursor-pointer">
+                        대화 마치기
                     </button>
                 </div>
             </div>
-            <div class="bg-slate-50 px-6 py-3 border-t border-slate-200 flex justify-end">
-                <button onclick="closeAllModals()" class="bg-slate-900 text-white font-bold px-5 py-2 rounded-xl text-xs cursor-pointer">확인</button>
+        </div>
+    </div>
+
+    <!-- 3. 내 가방 모달 -->
+    <div id="bag-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 max-w-md w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-base sm:text-lg">🎒 내 가방</h3>
+                <button onclick="closeAllModals()" class="bg-white/10 hover:bg-white/20 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs sm:text-sm">
+                    <span class="font-bold text-amber-900">보유 해빛코인</span>
+                    <span id="bag-coins" class="font-black text-amber-700">5,000원</span>
+                </div>
+                <div id="bag-items-list" class="space-y-2 max-h-64 overflow-y-auto custom-scroll text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. 뒷면 학급 게시판 모달 -->
+    <div id="board-modal" class="fixed inset-0 z-40 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-amber-50 text-slate-900 max-w-5xl w-full rounded-3xl overflow-hidden shadow-2xl border-4 border-amber-800 max-h-[92vh] flex flex-col">
+            <div class="bg-amber-900 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">📌</span>
+                    <div>
+                        <h3 class="font-black text-base md:text-lg">2학년 3반 뒷면 역사 게시판</h3>
+                        <p class="text-[11px] text-amber-200">이 기기 브라우저에 자동 저장되며, 친구들과 공유할 때는 <strong>내보내기/불러오기(JSON)</strong>를 사용하세요.</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exportBoardJson()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">⬇ JSON 내보내기</button>
+                    <label class="bg-sky-600 hover:bg-sky-500 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">
+                        ⬆ JSON 불러오기
+                        <input type="file" accept=".json" onchange="importBoardJson(event)" class="hidden">
+                    </label>
+                    <button onclick="closeAllModals()" class="bg-black/25 hover:bg-black/40 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
+                </div>
+            </div>
+
+            <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-5 flex-1">
+                <!-- 폴더 필터 & 새 폴더 추가 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-3 rounded-2xl border border-amber-200">
+                    <div id="board-folder-tabs" class="flex flex-wrap items-center gap-1.5"></div>
+                    <div class="flex items-center gap-1.5">
+                        <input id="new-folder-input" type="text" placeholder="새 폴더명 (예: 3모둠_조선)" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:border-amber-600">
+                        <button onclick="addBoardFolder()" class="bg-amber-700 hover:bg-amber-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer">+ 폴더</button>
+                    </div>
+                </div>
+
+                <!-- 새 자료 작성 폼 -->
+                <form onsubmit="createBoardItem(event)" class="bg-white p-4 rounded-2xl border border-amber-200 grid grid-cols-1 md:grid-cols-12 gap-3">
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">폴더 선택</label>
+                        <select id="post-folder-select" class="w-full border border-slate-300 rounded-xl px-2.5 py-2 text-xs bg-slate-50"></select>
+                    </div>
+                    <div class="md:col-span-4">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">제목</label>
+                        <input id="post-title-input" type="text" required placeholder="예: 경복궁 답사 메모" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs">
+                    </div>
+                    <div class="md:col-span-3">
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">사진/이미지 첨부 (선택)</label>
+                        <input id="post-image-input" type="file" accept="image/*" class="w-full text-[11px] text-slate-600">
+                    </div>
+                    <div class="md:col-span-2 flex items-end">
+                        <button type="submit" class="w-full bg-amber-600 hover:bg-amber-500 text-white font-black py-2 px-3 rounded-xl text-xs cursor-pointer">📌 붙이기</button>
+                    </div>
+                    <div class="md:col-span-12">
+                        <textarea id="post-content-input" rows="2" placeholder="조사한 내용이나 소감을 적어 보세요..." class="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs"></textarea>
+                    </div>
+                </form>
+
+                <!-- 게시물 카드 목록 -->
+                <div id="board-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 5. 교실 공유 모달 -->
+    <div id="share-modal" class="fixed inset-0 z-40 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white text-slate-900 max-w-md w-full rounded-3xl overflow-hidden shadow-2xl border border-slate-200">
+            <div class="bg-indigo-700 text-white px-6 py-4 flex items-center justify-between">
+                <h3 class="font-black text-base sm:text-lg">🔗 교실 코드 & 초대 링크</h3>
+                <button onclick="closeAllModals()" class="bg-black/25 hover:bg-black/40 w-8 h-8 rounded-full flex items-center justify-center font-bold cursor-pointer">✕</button>
+            </div>
+            <div class="p-6 space-y-4 text-slate-700 text-xs md:text-sm">
+                <div class="bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl p-3 text-[11px] leading-relaxed">
+                    <strong>안내:</strong> 게시판 자료는 서버 동기화 없이 <strong>각 학생 기기의 브라우저</strong>에 교실 코드별로 저장됩니다. 모둠 자료를 모을 때는 게시판의 <strong>내보내기/불러오기(JSON)</strong> 기능을 이용해 주세요.
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1">교실 코드</label>
+                    <div class="flex gap-2">
+                        <input id="room-code-input" type="text" value="HIST-2026" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 font-mono font-bold uppercase">
+                        <button onclick="applyRoomCode()" class="bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl font-bold cursor-pointer">적용</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-800 mb-1">초대 링크 (실제 배포 주소 기준)</label>
+                    <div class="flex gap-2">
+                        <input id="share-url-display" type="text" readonly class="flex-1 border border-slate-200 bg-slate-100 rounded-xl px-3 py-2 text-xs font-mono">
+                        <button onclick="copyShareLink()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl font-bold cursor-pointer">복사</button>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
 
     <script>
-        /* ============================================================================
-           1. 전역 상태 및 데이터 (게시판 + 역사 유물)
-        ============================================================================ */
-        const STORAGE_KEY_PREFIX = 'korean_history_classroom_board_';
-        let currentRoomCode = 'HIST-2026';
-        let currentFolderId = 'root';
-        let selectedNoteColor = '#fef08a';
+        // ==========================================
+        // 1. 상태 관리 및 데이터 정의
+        // ==========================================
+        const urlParams = new URLSearchParams(window.location.search);
+        let currentRoomCode = (urlParams.get('room') || 'HIST-2026').toUpperCase().trim() || 'HIST-2026';
+        let currentNickname = localStorage.getItem('habbit_nickname') || '탐구학생';
+        let coins = parseInt(localStorage.getItem('habbit_coins') || '5000', 10);
+        let bagItems = JSON.parse(localStorage.getItem('habbit_bag') || '[]');
+        let discoveredIds = JSON.parse(localStorage.getItem('habbit_codex') || '[]');
+        let currentZone = 'classroom'; // 'classroom' | 'corridor' | 'yard' | 'store'
 
-        function getStorageKey() {
-            return STORAGE_KEY_PREFIX + currentRoomCode;
-        }
-
-        const defaultBoardItems = [
+        const ARTIFACTS = [
             {
-                id: 'folder-1',
-                parentId: 'root',
-                type: 'folder',
-                title: '1모둠_삼국시대_탐구자료',
-                author: '김유신',
-                date: '2026-05-10'
+                id: 'hunmin',
+                title: '훈민정음 해례본 (국보 제70호)',
+                era: '조선 시대 · 세종대왕',
+                pos: [0, 1.35, -8.3],
+                color: 0xd97706,
+                shape: 'book',
+                desc: '1446년(세종 28)에 훈민정음의 창제 목적과 글자 제자 원리·용법 등을 상세히 해설한 책입니다. 발음 기관을 본뜬 상형 원리와 천지인 합용 원리가 담겨 있습니다.',
+                clue: '글자의 모양을 자세히 보면 혀·입술·목구멍 등 소리 내는 기관의 모습을 본뜬 기본자(ㄱ, ㄴ, ㅁ, ㅅ, ㅇ)가 눈에 띕니다.',
+                clueTip: '💡 탐구 포인트: 백성 누구나 쉽게 익혀 뜻을 전하게 하려는 애민 정신과 과학적 원리를 함께 떠올려 보세요.',
+                question: '훈민정음 자음의 기본 글자를 만들 때 활용한 원리는 무엇일까요?',
+                options: ['발음 기관의 모양 본뜸', '중국 고문자의 단순 축소', '점과 선의 무작위 조합', '화폐 문양의 차용'],
+                answer: 0
             },
             {
-                id: 'folder-2',
-                parentId: 'root',
-                type: 'folder',
-                title: '2모둠_조선시대_유물사진',
-                author: '신사임당',
-                date: '2026-05-11'
+                id: 'timeline',
+                title: '한눈에 보는 한국사 시대 연표',
+                era: '한국사 전체 흐름',
+                pos: [-4.5, 2.35, -10.8],
+                color: 0x0284c7,
+                shape: 'scroll',
+                desc: '구석기·신석기·청동기 시대를 거쳐 고조선과 삼국·남북국 시대, 고려와 조선, 근현대사에 이르기까지 우리 역사의 큰 흐름을 정리한 연표입니다.',
+                clue: '농경의 시작과 철기 문화의 보급, 그리고 중앙집권적 고대 국가로의 성장이 시대 구분의 중요한 전환점이 됩니다.',
+                clueTip: '💡 탐구 포인트: 사건을 외우기보다 앞뒤 사건의 인과관계와 생활 모습 변화를 연결해 보세요.',
+                question: '고조선과 여러 나라가 성장하는 과정에서 본격적으로 보급되어 농사와 무기 제작에 쓰인 금속은?',
+                options: ['철기', '알루미늄', '백금', '납'],
+                answer: 0
             },
             {
-                id: 'note-1',
-                parentId: 'root',
-                type: 'note',
-                title: '📌 우리 반 역사 게시판 이용 안내',
-                content: '뒷면 게시판에 여러분이 조사한 역사 사진, 그림, 문서 파일, 폴더를 자유롭게 붙여보세요! 올린 자료는 3D 교실 뒷벽에 실시간으로 표시됩니다.',
-                author: '담임선생님',
-                date: '2026-05-09',
-                color: '#fef08a'
+                id: 'turtle',
+                title: '거북선 모형',
+                era: '조선 중기 · 임진왜란',
+                pos: [-8.5, 1.35, -3.5],
+                color: 0x1e3a8a,
+                shape: 'ship',
+                desc: '이순신 장군과 선조 수군들이 왜군의 침략에 대비해 건조한 돌격용 전선입니다. 둥근 덮개와 충각, 각종 화포를 갖추어 근접전과 포격전에 강했습니다.',
+                clue: '적선이 뛰어드는 것을 막는 덮개 구조와 선수 쪽의 충각, 사방으로 쏠 수 있는 화포 배치가 특징입니다.',
+                clueTip: '💡 탐구 포인트: 당시 해전의 전술과 수군의 창의적인 기술력이 어떻게 결합했는지 살펴보세요.',
+                question: '거북선이 주로 활약했던 전쟁은 무엇인가요?',
+                options: ['임진왜란', '병자호란', '신미양요', '청일전쟁'],
+                answer: 0
             },
             {
-                id: 'note-in-folder-1',
-                parentId: 'folder-1',
-                type: 'note',
-                title: '고구려 광개토대왕릉비 조사 요약',
-                content: '장수왕이 아버지 광개토대왕의 업적을 기리기 위해 414년에 세운 높이 약 6.39m의 거대한 비석입니다.',
-                author: '김유신',
-                date: '2026-05-10',
-                color: '#bbf7d0'
+                id: 'jikji',
+                title: '직지심체요절',
+                era: '고려 말기 · 1377년',
+                pos: [-8.5, 1.35, 3.0],
+                color: 0x7c2d12,
+                shape: 'pillar',
+                desc: '1377년 청주 흥덕사에서 금속활자로 인쇄된 불교 서적입니다. 독일 구텐베르크의 42행 성서보다 약 78년 앞선 세계 최고(最古)의 금속활자본입니다.',
+                clue: '목판 인쇄보다 활자를 다시 조합하기 쉬워 다양한 책을 찍어낼 수 있었던 인쇄술 발전의 결실입니다.',
+                clueTip: '💡 탐구 포인트: 고려의 뛰어난 청동 주조 기술이 금속활자 제작으로 이어진 점을 주목해 보세요.',
+                question: '직지심체요절이 인쇄된 곳으로 알려진 곳은 어디일까요?',
+                options: ['청주 흥덕사', '경주 불국사', '부여 정림사지', '공주 마곡사'],
+                answer: 0
+            },
+            {
+                id: 'daedong',
+                title: '대동여지도',
+                era: '조선 후기 · 김정호 (1861)',
+                pos: [8.6, 2.1, -2.0],
+                color: 0x15803d,
+                shape: 'map',
+                desc: '지리학자 김정호가 전국을 답사하고 기존 지도를 집대성해 만든 목판본 전국 지도입니다. 22첩으로 접을 수 있게 만들었고 도로망·산줄기·하천·역참 정보를 정밀하게 담았습니다.',
+                clue: '휴대와 열람이 편리하도록 첩 형태로 제작했고, 10리마다 눈금을 표시해 거리 파악이 쉽도록 고안되었습니다.',
+                clueTip: '💡 탐구 포인트: 지도 기호와 실용적인 구성이 오늘날 지도·내비게이션 원리와 어떻게 닮았는지 생각해 보세요.',
+                question: '대동여지도를 제작한 조선 후기의 대표 지리학자는 누구인가요?',
+                options: ['김정호', '정약용', '홍대용', '박지원'],
+                answer: 0
             }
         ];
 
-        let boardItems = [];
+        const STORE_ITEMS = [
+            { id: 'kimbap', name: '참치마요 삼각김밥', price: 1200, icon: '🍙', desc: '든든한 한 끼 간식' },
+            { id: 'choco', name: '달콤 초코우유', price: 1000, icon: '🥛', desc: '탐구 후 당 충전 음료' },
+            { id: 'hotbar', name: '오리지널 핫바', price: 1500, icon: '🌭', desc: '따끈따끈 인기 간식' },
+            { id: 'icetea', name: '복숭아 아이스티', price: 1100, icon: '🧃', desc: '시원하고 상큼한 음료' }
+        ];
+
+        const NPCS = {
+            homeroom: {
+                name: '김민지 담임쌤',
+                role: '해빛중학교 2학년 3반 담임 · 역사',
+                avatar: '👩‍🏫',
+                dialogue: '안녕! 우리 반 역사 체험교실에 온 걸 환영해. 교실 속 유물 5가지를 탐구하며 퀴즈를 맞히면 해빛코인(+500원)을 얻을 수 있단다. 복도로 나가 다른 반 선생님들과도 인사해 보고, 운동장 옆 해빛24 편의점도 들러 봐!'
+            },
+            koreanTeacher: {
+                name: '박지훈 국어쌤',
+                role: '2학년 1반 교실 · 국어과',
+                avatar: '👨‍🏫',
+                dialogue: '훈민정음 해례본 이야기 들었어? 우리말 소리를 가장 과학적으로 담아낸 글자라 국어 시간에도 늘 자랑스럽게 다루는 문화유산이지.'
+            },
+            scienceTeacher: {
+                name: '이수진 과학쌤',
+                role: '2학년 2반 교실 · 과학과',
+                avatar: '👩‍🔬',
+                dialogue: '거북선의 구조나 금속활자 주조 기술 속에도 훌륭한 과학 원리가 숨어 있단다. 역사와 과학을 함께 연결해 보니 더 흥미롭지?'
+            },
+            vicePrincipal: {
+                name: '최현우 교감쌤',
+                role: '교무실 · 해빛중학교',
+                avatar: '🧑‍💼',
+                dialogue: '해빛중학교 학생들이 3D 공간에서 즐겁게 탐구하고 서로 자료를 나누는 모습이 보기 좋구나. 안전하고 즐겁게 체험하렴!'
+            },
+            clerk: {
+                name: '해빛24 알바생',
+                role: '해빛24 편의점 · 계산대',
+                avatar: '🧑‍🍳',
+                isStore: true,
+                dialogue: '어서 오세요, 해빛24 편의점입니다! 역사 퀴즈로 모은 해빛코인으로 맛있는 간식을 골라 보세요.'
+            }
+        };
+
+        // ==========================================
+        // 2. 게시판 데이터 (교실 코드별 localStorage)
+        // ==========================================
+        function getBoardStorageKey() {
+            return `habbit_board_${currentRoomCode}`;
+        }
+
+        function getDefaultBoardData() {
+            return {
+                folders: ['전체보기', '1모둠_조선문화', '2모둠_과학기술'],
+                posts: [
+                    {
+                        id: 'p-1',
+                        folder: '1모둠_조선문화',
+                        title: '훈민정음 창제 정신 정리',
+                        content: '어리석은 백성이 말하고자 하는 바가 있어도 끝내 제 뜻을 펴지 못하는 것을 안타깝게 여긴 애민 정신이 핵심입니다.',
+                        author: '민서',
+                        image: null,
+                        createdAt: '오늘'
+                    },
+                    {
+                        id: 'p-2',
+                        folder: '2모둠_과학기술',
+                        title: '대동여지도와 목판 인쇄',
+                        content: '목판으로 찍어내어 전국 각지에 보급할 수 있었고, 도로망과 산줄기 표현이 매우 체계적이었습니다.',
+                        author: '준우',
+                        image: null,
+                        createdAt: '오늘'
+                    }
+                ]
+            };
+        }
+
+        let boardData = loadBoardData();
+        let activeFolderFilter = '전체보기';
 
         function loadBoardData() {
             try {
-                const saved = localStorage.getItem(getStorageKey());
-                if (saved) {
-                    boardItems = JSON.parse(saved);
-                } else {
-                    boardItems = [...defaultBoardItems];
-                    saveBoardData();
-                }
+                const raw = localStorage.getItem(getBoardStorageKey());
+                if (!raw) return getDefaultBoardData();
+                const parsed = JSON.parse(raw);
+                return {
+                    folders: Array.isArray(parsed.folders) && parsed.folders.length ? parsed.folders : ['전체보기'],
+                    posts: Array.isArray(parsed.posts) ? parsed.posts : []
+                };
             } catch (e) {
-                boardItems = [...defaultBoardItems];
+                return getDefaultBoardData();
             }
         }
 
         function saveBoardData() {
-            try {
-                localStorage.setItem(getStorageKey(), JSON.stringify(boardItems));
-            } catch (e) {
-                showToast('⚠️ 저장 공간이 부족합니다. 큰 파일 대신 작은 파일을 사용해 주세요.');
-            }
-            update3DBackBoardTexture();
+            localStorage.setItem(getBoardStorageKey(), JSON.stringify(boardData));
+            updateHudCounts();
+            rebuild3DBoardCards();
         }
 
-        const HISTORY_ARTIFACTS = {
-            hunmin: {
-                badge: '국보 제70호 · 세계기록유산',
-                title: '훈민정음 해례본 (訓民正音 解例本)',
-                era: '조선 세종 28년 (1446년)',
-                category: '문자 · 기록유산',
-                imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Hunminjeongum.jpg?width=480',
-                naverQuery: '훈민정음 해례본',
-                summary: '세종대왕이 백성을 가르치는 바른 소리라는 뜻으로 창제한 한글의 제자 원리와 사용법을 상세히 해설한 책입니다.',
-                details: [
-                    '• <strong>창제 정신:</strong> 한자를 몰라 억울함을 겪는 백성들을 위해 누구나 쉽게 배우고 쓸 수 있도록 만들었습니다.',
-                    '• <strong>과학적 원리:</strong> 초성은 발음 기관의 모양을 본뜨고, 중성은 천·지·인(ㆍ, ㅡ, ㅣ) 삼재의 원리로 만들었습니다.'
-                ],
-                quiz: {
-                    q: '훈민정음의 자음(초성) 기본자 ㄱ, ㄴ, ㅁ, ㅅ, ㅇ은 무엇의 모양을 본떠 만들었을까요?',
-                    options: ['하늘과 땅의 모양', '사람의 발음 기관 모양', '산과 강의 지형', '별자리의 배열'],
-                    answer: 1,
-                    explanation: '정답입니다! 훈민정음 초성은 혀, 입술, 이, 목구멍 등 발음 기관의 모양을 본떠 만들었습니다.'
-                },
-                drawType: 'hunmin'
-            },
-            chalkboard: {
-                badge: '오늘의 한국사 핵심 특강',
-                title: '한눈에 보는 한국사 시대 흐름',
-                era: '고조선 ~ 대한민국',
-                category: '한국사 연표 정리',
-                imageUrl: '',
-                naverQuery: '한국사 연표',
-                summary: '고조선부터 삼국·남북국, 고려, 조선, 근현대에 이르는 주요 역사 흐름을 정리한 칠판 연표입니다.',
-                details: [
-                    '• <strong>고조선:</strong> 단군왕검이 건국한 우리 역사 최초의 국가로 8조법으로 질서를 유지했습니다.',
-                    '• <strong>고려 & 조선:</strong> 금속활자·팔만대장경, 훈민정음 창제와 실학 등 다양한 문화유산을 남겼습니다.'
-                ],
-                quiz: {
-                    q: '우리 역사상 최초의 국가로, 단군왕검이 건국하고 8조법을 가졌던 나라는?',
-                    options: ['부여', '고조선', '고구려', '신라'],
-                    answer: 1,
-                    explanation: '정답입니다! 고조선은 우리 역사 최초의 국가입니다.'
-                },
-                drawType: 'timeline'
-            },
-            geobukseon: {
-                badge: '임진왜란 구국의 상징',
-                title: '거북선 (龜船) 모형',
-                era: '조선 선조 25년 (1592년)',
-                category: '과학 · 국방유산',
-                imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Korea-Tongyeong_Port-Turtle_ship_replica-02.jpg?width=480',
-                naverQuery: '거북선 모형',
-                summary: '임진왜란 당시 이순신 장군이 왜군에 맞서기 위해 개량·건조한 돌격선입니다.',
-                details: [
-                    '• <strong>특징:</strong> 배 윗면을 덮어 적병이 뛰어오르지 못하게 막았고, 각종 화포를 장착해 전열을 돌파했습니다.'
-                ],
-                quiz: {
-                    q: '거북선을 이끌고 임진왜란의 주요 해전에서 승리한 장군은?',
-                    options: ['을지문덕', '강감찬', '이순신', '김유신'],
-                    answer: 2,
-                    explanation: '정답입니다! 이순신 장군은 거북선과 판옥선으로 수많은 해전을 승리로 이끌었습니다.'
-                },
-                drawType: 'geobukseon'
-            },
-            jikji: {
-                badge: '세계 최고 금속활자본',
-                title: '백운화상초록불조직지심체요절',
-                era: '고려 우왕 3년 (1377년)',
-                category: '인쇄 · 기록유산',
-                imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Jikji_1377.jpg?width=480',
-                naverQuery: '직지심체요절',
-                summary: '서양의 구텐베르크 성서보다 78년 앞선 1377년 청주 흥덕사에서 금속활자로 찍어낸 책입니다.',
-                details: [
-                    '• <strong>의의:</strong> 인쇄술 발달사를 새롭게 쓴 세계적인 기록유산입니다.'
-                ],
-                quiz: {
-                    q: '직지심체요절이 금속활자로 간행된 시기와 장소는?',
-                    options: ['1377년 청주 흥덕사', '1446년 경복궁', '1592년 한산도', '1861년 서울'],
-                    answer: 0,
-                    explanation: '정답입니다! 직지는 1377년 고려 시대 청주 흥덕사에서 금속활자로 인쇄되었습니다.'
-                },
-                drawType: 'jikji'
-            },
-            daedong: {
-                badge: '근대 지도학의 걸작',
-                title: '대동여지도 (大東輿地圖)',
-                era: '조선 철종 12년 (1861년)',
-                category: '지리 · 지도유산',
-                imageUrl: 'https://commons.wikimedia.org/wiki/Special:FilePath/Daedongyeojido_full.jpg?width=480',
-                naverQuery: '대동여지도 김정호',
-                summary: '지리학자 김정호가 전국을 답사하고 정밀하게 제작한 목판본 전국 지도입니다.',
-                details: [
-                    '• <strong>특징:</strong> 10리마다 눈금을 표시해 거리를 쉽게 잴 수 있었고, 산줄기와 물줄기, 도로망을 세밀하게 표현했습니다.'
-                ],
-                quiz: {
-                    q: '1861년 목판본 전국 지도인 대동여지도를 제작한 인물은?',
-                    options: ['정약용', '김정호', '홍대용', '박지원'],
-                    answer: 1,
-                    explanation: '정답입니다! 김정호는 대동여지도를 제작한 조선 후기의 대표적인 지리학자입니다.'
-                },
-                drawType: 'daedong'
-            }
-        };
-
-        /* ============================================================================
-           2. 알림 토스트 & 온라인 링크/방 코드 관리
-        ============================================================================ */
-        function showToast(message) {
-            const container = document.getElementById('toast-container');
-            const toast = document.createElement('div');
-            toast.className = 'bg-slate-900/95 text-white text-xs md:text-sm font-bold px-4 py-2.5 rounded-2xl shadow-xl border border-amber-400/60 transition-all';
-            toast.textContent = message;
-            container.appendChild(toast);
-            setTimeout(() => {
-                toast.style.opacity = '0';
-                setTimeout(() => toast.remove(), 300);
+        // ==========================================
+        // 3. UI & HUD 업데이트
+        // ==========================================
+        function showToast(msg) {
+            const el = document.getElementById('toast-banner');
+            el.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(window.__toastTimer);
+            window.__toastTimer = setTimeout(() => {
+                el.classList.add('hidden');
             }, 2600);
         }
 
-        function getCustomBaseUrl() {
-            try {
-                const saved = (localStorage.getItem('hist_classroom_base_url') || '').trim();
-                if (!saved) return '';
-                const parsed = new URL(saved.startsWith('http') ? saved : `https://${saved}`);
-                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return '';
-                parsed.protocol = 'https:';
-                parsed.search = '';
-                parsed.hash = '';
-                return parsed.toString().replace(/\/+$/, '') || 'https://history-classroom.kr';
-            } catch (e) {
-                return '';
+        function updateHudCounts() {
+            document.getElementById('hud-room-code').textContent = currentRoomCode;
+            document.getElementById('start-room-badge').textContent = `교실코드: ${currentRoomCode}`;
+            document.getElementById('hud-nickname').textContent = currentNickname;
+            document.getElementById('hud-codex').textContent = `${discoveredIds.length}/${ARTIFACTS.length}`;
+            document.getElementById('hud-coins').textContent = `${coins.toLocaleString()}원`;
+            document.getElementById('bag-coins').textContent = `${coins.toLocaleString()}원`;
+            document.getElementById('store-coin-display').textContent = `${coins.toLocaleString()}원`;
+            const totalQty = bagItems.reduce((sum, item) => sum + item.qty, 0);
+            document.getElementById('hud-bag-count').textContent = totalQty;
+            document.getElementById('hud-board-count').textContent = boardData.posts.length;
+        }
+
+        function enterClassroomFromStart() {
+            const inputVal = document.getElementById('start-nickname-input').value.trim();
+            if (inputVal) {
+                currentNickname = inputVal;
+                localStorage.setItem('habbit_nickname', currentNickname);
             }
-        }
-
-        function getShareableRoomUrl() {
-            const customBase = getCustomBaseUrl();
-            if (customBase) {
-                return `${customBase}/?room=${encodeURIComponent(currentRoomCode)}`;
-            }
-            try {
-                const url = new URL(window.location.href);
-                if (url.protocol === 'http:' || url.protocol === 'https:') {
-                    url.protocol = 'https:';
-                    url.searchParams.set('room', currentRoomCode);
-                    return url.toString();
-                }
-            } catch (e) {}
-
-            const host = (window.location.hostname && window.location.hostname.trim())
-                ? window.location.hostname.trim()
-                : 'history-classroom.kr';
-            const cleanPath = (window.location.pathname && window.location.pathname.startsWith('/') && !window.location.pathname.includes(':'))
-                ? window.location.pathname
-                : '/';
-            return `https://${host}${cleanPath}?room=${encodeURIComponent(currentRoomCode)}`;
-        }
-
-        function syncRoomUrlState() {
-            document.getElementById('room-code-display').textContent = currentRoomCode;
-            const urlInput = document.getElementById('invite-url-input');
-            const codeInput = document.getElementById('room-code-input');
-            const customBaseInput = document.getElementById('custom-base-url-input');
-            const badgeEl = document.getElementById('hosted-url-badge');
-            const helpEl = document.getElementById('invite-url-help');
-            const shareUrl = getShareableRoomUrl();
-            const customBase = getCustomBaseUrl();
-            const isRealHttp = (window.location.protocol === 'http:' || window.location.protocol === 'https:');
-
-            if (urlInput) urlInput.value = shareUrl;
-            if (codeInput) codeInput.value = currentRoomCode;
-            if (customBaseInput) customBaseInput.value = customBase;
-
-            if (badgeEl && helpEl) {
-                if (customBase) {
-                    badgeEl.textContent = '사용자 https 주소 적용됨';
-                    helpEl.textContent = '저장된 https:// 주소를 기준으로 친구 초대 링크가 생성됩니다.';
-                } else if (isRealHttp) {
-                    badgeEl.textContent = '웹 주소 연결됨';
-                    helpEl.textContent = '이 링크를 공유하면 동일한 교실 코드로 바로 입장할 수 있습니다.';
-                } else {
-                    badgeEl.textContent = '미리보기/로컬 모드';
-                    helpEl.textContent = '배포한 https:// 주소를 아래에 넣거나 파일로 저장해 호스팅해 주세요.';
-                }
-            }
-
-            try {
-                if (isRealHttp) {
-                    const url = new URL(window.location.href);
-                    url.searchParams.set('room', currentRoomCode);
-                    window.history.replaceState({}, '', url.toString());
-                }
-            } catch (e) {}
-        }
-
-        function saveCustomBaseUrl() {
-            const raw = (document.getElementById('custom-base-url-input').value || '').trim();
-            if (!raw) {
-                resetCustomBaseUrl();
-                return;
-            }
-            try {
-                const parsed = new URL(raw.startsWith('http') ? raw : `https://${raw}`);
-                if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-                    showToast('⚠️ https:// 로 시작하는 웹페이지 주소를 입력해 주세요.');
-                    return;
-                }
-                parsed.protocol = 'https:';
-                parsed.search = '';
-                parsed.hash = '';
-                const cleaned = parsed.toString().replace(/\/+$/, '') || 'https://history-classroom.kr';
-                localStorage.setItem('hist_classroom_base_url', cleaned);
-                syncRoomUrlState();
-                showToast('✅ 초대 링크 기준 주소가 저장되었습니다.');
-            } catch (e) {
-                showToast('⚠️ 올바른 웹페이지 주소 형식이 아닙니다.');
-            }
-        }
-
-        function resetCustomBaseUrl() {
-            localStorage.removeItem('hist_classroom_base_url');
-            syncRoomUrlState();
-            showToast('↩️ 기본 접속 주소 형태로 되돌렸습니다.');
-        }
-
-        function openOnlineModal() {
-            if (document.pointerLockElement) document.exitPointerLock();
-            isModalOpen = true;
-            syncRoomUrlState();
-            document.getElementById('online-modal').classList.remove('hidden');
-        }
-
-        function applyRoomCode() {
-            const raw = document.getElementById('room-code-input').value.trim().toUpperCase();
-            if (!raw) {
-                showToast('⚠️ 교실 코드를 입력해 주세요.');
-                return;
-            }
-            currentRoomCode = raw;
-            currentFolderId = 'root';
-            syncRoomUrlState();
-            loadBoardData();
-            update3DBackBoardTexture();
-            showToast(`🏫 '${currentRoomCode}' 온라인 교실에 접속했습니다!`);
-        }
-
-        function generateRandomRoomCode() {
-            const num = Math.floor(1000 + Math.random() * 9000);
-            document.getElementById('room-code-input').value = `HIST-${num}`;
-            applyRoomCode();
-        }
-
-        function copyRoomInvite() {
-            const shareUrl = getShareableRoomUrl();
-            const textToCopy = `[온라인 3D 역사 체험교실] 초대 링크: ${shareUrl} (교실 코드: ${currentRoomCode})`;
-            const tempInput = document.createElement('textarea');
-            tempInput.value = textToCopy;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
-            showToast('🔗 온라인 교실 접속 링크가 클립보드에 복사되었습니다!');
-        }
-
-        function copyBareHttpsUrl() {
-            const shareUrl = getShareableRoomUrl();
-            const tempInput = document.createElement('textarea');
-            tempInput.value = shareUrl;
-            document.body.appendChild(tempInput);
-            tempInput.select();
-            document.execCommand('copy');
-            document.body.removeChild(tempInput);
-            showToast('🌐 https:// 주소만 클립보드에 복사했습니다. 네이버에 붙여넣어 보세요!');
-        }
-
-        function saveNickname() {
-            const val = document.getElementById('nickname-input').value.trim() || '역사탐험가';
-            localStorage.setItem('hist_classroom_nick', val);
-            showToast(`👤 닉네임이 '${val}'(으)로 설정되었습니다.`);
-        }
-
-        function toggleHelpOverlay() {
-            if (document.pointerLockElement) document.exitPointerLock();
-            document.getElementById('start-overlay').classList.remove('hidden');
+            updateHudCounts();
+            document.getElementById('start-screen').classList.add('hidden');
+            requestPointerLockSafe();
+            showToast(`${currentNickname}님, 해빛중학교 3D 역사교실에 오신 것을 환영합니다!`);
         }
 
         function closeAllModals() {
-            document.getElementById('history-modal').classList.add('hidden');
-            document.getElementById('board-modal').classList.add('hidden');
-            document.getElementById('item-viewer-modal').classList.add('hidden');
-            document.getElementById('online-modal').classList.add('hidden');
-            isModalOpen = false;
+            ['artifact-modal', 'npc-modal', 'bag-modal', 'board-modal', 'share-modal'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            if (document.getElementById('start-screen').classList.contains('hidden')) {
+                requestPointerLockSafe();
+            }
         }
 
-        /* ============================================================================
-           3. 역사 유물 모달 & 퀴즈
-        ============================================================================ */
-        function openHistoryModal(artifactKey) {
-            const data = HISTORY_ARTIFACTS[artifactKey];
-            if (!data) return;
+        function openModal(id) {
+            closeAllModals();
+            if (document.pointerLockElement) {
+                document.exitPointerLock();
+            }
+            document.getElementById(id).classList.remove('hidden');
+        }
 
-            if (document.pointerLockElement) document.exitPointerLock();
-            isModalOpen = true;
+        // ==========================================
+        // 4. 유물 탐구 & 퀴즈 로직
+        // ==========================================
+        let currentArtifact = null;
 
-            document.getElementById('hm-badge').textContent = data.badge;
-            document.getElementById('hm-title').textContent = data.title;
-            document.getElementById('hm-era').textContent = data.era;
-            document.getElementById('hm-category').textContent = data.category;
-            document.getElementById('hm-summary').textContent = data.summary;
-            document.getElementById('hm-details').innerHTML = data.details.map(line => `<p>${line}</p>`).join('');
+        function openArtifactModal(artifact) {
+            currentArtifact = artifact;
+            if (!discoveredIds.includes(artifact.id)) {
+                discoveredIds.push(artifact.id);
+                localStorage.setItem('habbit_codex', JSON.stringify(discoveredIds));
+                updateHudCounts();
+            }
+            document.getElementById('art-era').textContent = artifact.era;
+            document.getElementById('art-title').textContent = artifact.title;
+            document.getElementById('art-desc').textContent = artifact.desc;
+            document.getElementById('art-clue-text').textContent = artifact.clue;
+            document.getElementById('art-clue-tip').textContent = artifact.clueTip;
+            document.getElementById('art-question').textContent = artifact.question;
+            document.getElementById('art-feedback').textContent = '';
 
-            document.getElementById('hm-quiz-q').textContent = 'Q. ' + data.quiz.q;
-            const feedbackEl = document.getElementById('hm-quiz-feedback');
-            feedbackEl.classList.add('hidden');
+            switchArtifactTab('quiz');
 
-            const optionsEl = document.getElementById('hm-quiz-options');
+            const optionsEl = document.getElementById('art-options');
             optionsEl.innerHTML = '';
-            data.quiz.options.forEach((opt, idx) => {
+            artifact.options.forEach((opt, idx) => {
                 const btn = document.createElement('button');
-                btn.className = 'text-left bg-white hover:bg-indigo-100 border border-indigo-200 px-3.5 py-2 rounded-xl text-xs md:text-sm font-medium text-slate-800 transition cursor-pointer';
+                btn.type = 'button';
+                btn.className = 'text-left px-4 py-2.5 rounded-xl border border-amber-300 bg-white hover:bg-amber-100 text-xs sm:text-sm font-bold text-slate-800 cursor-pointer transition';
                 btn.textContent = `${idx + 1}. ${opt}`;
-                btn.onclick = () => {
-                    feedbackEl.classList.remove('hidden');
-                    if (idx === data.quiz.answer) {
-                        feedbackEl.className = 'mt-2.5 text-xs font-bold px-3 py-2 rounded-xl bg-emerald-100 text-emerald-800 border border-emerald-300';
-                        feedbackEl.textContent = '🎉 ' + data.quiz.explanation;
-                        btn.classList.add('bg-emerald-200', 'border-emerald-500');
-                    } else {
-                        feedbackEl.className = 'mt-2.5 text-xs font-bold px-3 py-2 rounded-xl bg-rose-100 text-rose-800 border border-rose-300';
-                        feedbackEl.textContent = '🤔 다시 한 번 생각해 보세요!';
-                    }
-                };
+                btn.onclick = () => checkArtifactAnswer(idx);
                 optionsEl.appendChild(btn);
             });
 
-            drawArtifactPreview(data);
-            document.getElementById('history-modal').classList.remove('hidden');
+            openModal('artifact-modal');
         }
 
-        function drawArtifactPreview(data) {
-            const imgEl = document.getElementById('artifact-preview-img');
-            const canvas = document.getElementById('artifact-preview-canvas');
-            const naverLink = document.getElementById('artifact-naver-link');
-
-            if (naverLink) {
-                naverLink.href = `https://search.naver.com/search.naver?where=image&query=${encodeURIComponent(data.naverQuery || data.title)}`;
-            }
-
-            renderFallbackCanvas(canvas, data.drawType);
-
-            if (data.imageUrl) {
-                imgEl.onload = () => {
-                    imgEl.classList.remove('hidden');
-                    canvas.classList.add('hidden');
-                };
-                imgEl.onerror = () => {
-                    imgEl.classList.add('hidden');
-                    canvas.classList.remove('hidden');
-                };
-                imgEl.alt = data.title;
-                imgEl.src = data.imageUrl;
+        function switchArtifactTab(tab) {
+            const quizTab = document.getElementById('tab-quiz');
+            const clueTab = document.getElementById('tab-clue');
+            const quizBox = document.getElementById('art-quiz-box');
+            const clueBox = document.getElementById('art-clue-box');
+            if (tab === 'quiz') {
+                quizTab.className = 'px-3 py-1.5 rounded-xl text-xs font-black bg-amber-600 text-white cursor-pointer';
+                clueTab.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-amber-900 border border-amber-300 cursor-pointer';
+                quizBox.classList.remove('hidden');
+                clueBox.classList.add('hidden');
             } else {
-                imgEl.classList.add('hidden');
-                canvas.classList.remove('hidden');
+                clueTab.className = 'px-3 py-1.5 rounded-xl text-xs font-black bg-indigo-600 text-white cursor-pointer';
+                quizTab.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-white text-amber-900 border border-amber-300 cursor-pointer';
+                clueBox.classList.remove('hidden');
+                quizBox.classList.add('hidden');
             }
         }
 
-        function renderFallbackCanvas(canvas, type) {
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            if (type === 'hunmin') {
-                ctx.fillStyle = '#f5ecd8';
-                ctx.fillRect(0, 0, 220, 160);
-                ctx.strokeStyle = '#78350f';
-                ctx.lineWidth = 4;
-                ctx.strokeRect(14, 12, 192, 136);
-                ctx.fillStyle = '#1c1917';
-                ctx.font = 'bold 20px serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('訓 民 正 音', 110, 48);
-                ctx.font = '14px serif';
-                ctx.fillText('나랏말싸미 듕귁에 달아', 110, 86);
-                ctx.fillText('문자와로 서르 사맛디 아니할쎄', 110, 112);
-            } else if (type === 'geobukseon') {
-                ctx.fillStyle = '#e0f2fe';
-                ctx.fillRect(0, 0, 220, 160);
-                ctx.fillStyle = '#0284c7';
-                ctx.fillRect(0, 115, 220, 45);
-                ctx.fillStyle = '#78350f';
-                ctx.beginPath();
-                ctx.moveTo(35, 115); ctx.lineTo(185, 115); ctx.lineTo(170, 90); ctx.lineTo(50, 90);
-                ctx.closePath(); ctx.fill();
-                ctx.fillStyle = '#4d7c0f';
-                ctx.beginPath();
-                ctx.arc(110, 90, 52, Math.PI, 0);
-                ctx.fill();
-                ctx.fillStyle = '#1e293b';
-                ctx.font = 'bold 12px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('철갑 돌격선 거북선 (1592)', 110, 26);
-            } else if (type === 'jikji') {
-                ctx.fillStyle = '#fef3c7';
-                ctx.fillRect(0, 0, 220, 160);
-                ctx.fillStyle = '#92400e';
-                ctx.fillRect(45, 18, 130, 124);
-                ctx.fillStyle = '#fffbeb';
-                ctx.fillRect(55, 26, 110, 108);
-                ctx.fillStyle = '#1c1917';
-                ctx.font = 'bold 15px serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('直指心體要節', 110, 64);
-                ctx.font = '11px sans-serif';
-                ctx.fillStyle = '#78350f';
-                ctx.fillText('1377년 청주 흥덕사 간행', 110, 92);
-            } else if (type === 'daedong') {
-                ctx.fillStyle = '#f3e8d2';
-                ctx.fillRect(0, 0, 220, 160);
-                ctx.fillStyle = '#65a30d';
-                ctx.beginPath();
-                ctx.moveTo(115, 20); ctx.lineTo(145, 35); ctx.lineTo(125, 70);
-                ctx.lineTo(135, 120); ctx.lineTo(100, 135); ctx.lineTo(95, 95); ctx.lineTo(80, 65);
-                ctx.closePath(); ctx.fill();
-                ctx.fillStyle = '#1e293b';
-                ctx.font = 'bold 12px sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText('대동여지도 (1861)', 14, 30);
+        function checkArtifactAnswer(idx) {
+            if (!currentArtifact) return;
+            const fb = document.getElementById('art-feedback');
+            if (idx === currentArtifact.answer) {
+                coins += 500;
+                localStorage.setItem('habbit_coins', String(coins));
+                updateHudCounts();
+                fb.className = 'text-xs sm:text-sm font-black text-emerald-700 pt-1';
+                fb.textContent = '🎉 정답입니다! 해빛코인 +500원이 지급되었어요!';
             } else {
-                ctx.fillStyle = '#14532d';
-                ctx.fillRect(0, 0, 220, 160);
-                ctx.fillStyle = '#fef08a';
-                ctx.font = 'bold 15px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.fillText('한국사 시대 연표', 110, 32);
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '12px sans-serif';
-                ctx.fillText('고조선 → 삼국시대 → 남북국', 110, 66);
-                ctx.fillText('→ 고려시대 → 조선시대', 110, 93);
-                ctx.fillText('→ 근현대 · 대한민국', 110, 120);
+                fb.className = 'text-xs sm:text-sm font-bold text-rose-600 pt-1';
+                fb.textContent = '아쉽네요! 사료 단서 분석 탭을 참고해 다시 도전해 보세요.';
             }
         }
 
-        /* ============================================================================
-           4. 뒷면 학급 게시판 (폴더 · 사진 · 그림판 · 파일 · 3D 동기화)
-        ============================================================================ */
-        function openBoardModal() {
-            if (document.pointerLockElement) document.exitPointerLock();
-            isModalOpen = true;
-            renderBoardGrid();
-            document.getElementById('board-modal').classList.remove('hidden');
-        }
+        // ==========================================
+        // 5. NPC 대화, 편의점 구매 & 가방 로직
+        // ==========================================
+        function openNpcModal(npcKey) {
+            const npc = NPCS[npcKey];
+            if (!npc) return;
+            document.getElementById('npc-avatar').textContent = npc.avatar;
+            document.getElementById('npc-role').textContent = npc.role;
+            document.getElementById('npc-name').textContent = npc.name;
+            document.getElementById('npc-dialogue').textContent = npc.dialogue;
 
-        function navigateToFolder(folderId) {
-            currentFolderId = folderId;
-            renderBoardGrid();
-        }
-
-        function toggleNewFolderForm() {
-            const form = document.getElementById('new-folder-form');
-            form.classList.toggle('hidden');
-            document.getElementById('new-note-form').classList.add('hidden');
-            if (!form.classList.contains('hidden')) {
-                document.getElementById('new-folder-name').focus();
-            }
-        }
-
-        function createNewFolder() {
-            const input = document.getElementById('new-folder-name');
-            const name = input.value.trim();
-            if (!name) {
-                showToast('⚠️ 폴더 이름을 입력해 주세요.');
-                return;
-            }
-            const author = document.getElementById('nickname-input').value.trim() || '역사탐험가';
-            boardItems.unshift({
-                id: 'folder-' + Date.now(),
-                parentId: currentFolderId,
-                type: 'folder',
-                title: name,
-                author,
-                date: new Date().toISOString().slice(0, 10)
-            });
-            input.value = '';
-            document.getElementById('new-folder-form').classList.add('hidden');
-            saveBoardData();
-            renderBoardGrid();
-            showToast(`📁 '${name}' 폴더가 생성되었습니다!`);
-        }
-
-        function toggleNoteForm() {
-            const form = document.getElementById('new-note-form');
-            form.classList.toggle('hidden');
-            document.getElementById('new-folder-form').classList.add('hidden');
-            if (!form.classList.contains('hidden')) {
-                initSketchPad();
-            }
-        }
-
-        function selectNoteColor(hex) {
-            selectedNoteColor = hex;
-            showToast('🎨 메모지 색상이 변경되었습니다.');
-        }
-
-        function createTextNote() {
-            const titleInput = document.getElementById('note-title');
-            const contentInput = document.getElementById('note-content');
-            const title = titleInput.value.trim();
-            const content = contentInput.value.trim();
-            if (!title && !content) {
-                showToast('⚠️ 제목이나 내용을 입력해 주세요.');
-                return;
-            }
-            const author = document.getElementById('nickname-input').value.trim() || '역사탐험가';
-            boardItems.unshift({
-                id: 'note-' + Date.now(),
-                parentId: currentFolderId,
-                type: 'note',
-                title: title || '역사 탐구 메모',
-                content: content || '',
-                author,
-                date: new Date().toISOString().slice(0, 10),
-                color: selectedNoteColor
-            });
-            titleInput.value = '';
-            contentInput.value = '';
-            document.getElementById('new-note-form').classList.add('hidden');
-            saveBoardData();
-            renderBoardGrid();
-            showToast('📌 메모가 뒷면 게시판에 붙었습니다!');
-        }
-
-        /* 그림판 스케치 기능 */
-        let sketchInitialized = false;
-        let isDrawingSketch = false;
-        let lastSketchPos = { x: 0, y: 0 };
-
-        function initSketchPad() {
-            const canvas = document.getElementById('sketch-canvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            if (!sketchInitialized) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-                const getPos = (e) => {
-                    const rect = canvas.getBoundingClientRect();
-                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-                    return {
-                        x: ((clientX - rect.left) / rect.width) * canvas.width,
-                        y: ((clientY - rect.top) / rect.height) * canvas.height
-                    };
-                };
-
-                const startDraw = (e) => {
-                    e.preventDefault();
-                    isDrawingSketch = true;
-                    lastSketchPos = getPos(e);
-                };
-
-                const moveDraw = (e) => {
-                    if (!isDrawingSketch) return;
-                    e.preventDefault();
-                    const pos = getPos(e);
-                    ctx.strokeStyle = document.getElementById('draw-color').value || '#1e293b';
-                    ctx.lineWidth = 3;
-                    ctx.lineCap = 'round';
-                    ctx.lineJoin = 'round';
-                    ctx.beginPath();
-                    ctx.moveTo(lastSketchPos.x, lastSketchPos.y);
-                    ctx.lineTo(pos.x, pos.y);
-                    ctx.stroke();
-                    lastSketchPos = pos;
-                };
-
-                const endDraw = () => {
-                    isDrawingSketch = false;
-                };
-
-                canvas.addEventListener('mousedown', startDraw);
-                canvas.addEventListener('mousemove', moveDraw);
-                window.addEventListener('mouseup', endDraw);
-                canvas.addEventListener('touchstart', startDraw, { passive: false });
-                canvas.addEventListener('touchmove', moveDraw, { passive: false });
-                window.addEventListener('touchend', endDraw);
-                sketchInitialized = true;
-            }
-        }
-
-        function clearSketchPad() {
-            const canvas = document.getElementById('sketch-canvas');
-            if (!canvas) return;
-            const ctx = canvas.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
-
-        function saveSketchToBoard() {
-            const canvas = document.getElementById('sketch-canvas');
-            if (!canvas) return;
-            const titleInput = document.getElementById('sketch-title');
-            const title = titleInput.value.trim() || '역사 그림 스케치';
-            const author = document.getElementById('nickname-input').value.trim() || '역사탐험가';
-            const dataUrl = canvas.toDataURL('image/png');
-
-            boardItems.unshift({
-                id: 'sketch-' + Date.now(),
-                parentId: currentFolderId,
-                type: 'image',
-                title,
-                dataUrl,
-                fileName: `${title}.png`,
-                author,
-                date: new Date().toISOString().slice(0, 10)
-            });
-
-            titleInput.value = '';
-            clearSketchPad();
-            document.getElementById('new-note-form').classList.add('hidden');
-            saveBoardData();
-            renderBoardGrid();
-            showToast(`🎨 '${title}' 그림이 게시판에 부착되었습니다!`);
-        }
-
-        /* 파일 및 사진 업로드 */
-        function handleFileUpload(event, forceType) {
-            const files = Array.from(event.target.files || []);
-            if (files.length === 0) return;
-
-            const author = document.getElementById('nickname-input').value.trim() || '역사탐험가';
-            let addedCount = 0;
-
-            files.forEach((file) => {
-                if (file.size > 1.8 * 1024 * 1024) {
-                    showToast(`⚠️ '${file.name}' 파일이 너무 큽니다 (1.8MB 이하 권장).`);
-                    return;
-                }
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const isImage = forceType === 'image' || file.type.startsWith('image/');
-                    boardItems.unshift({
-                        id: 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-                        parentId: currentFolderId,
-                        type: isImage ? 'image' : 'file',
-                        title: file.name,
-                        fileName: file.name,
-                        fileSize: `${Math.max(1, Math.round(file.size / 1024))} KB`,
-                        mimeType: file.type || 'application/octet-stream',
-                        dataUrl: e.target.result,
-                        author,
-                        date: new Date().toISOString().slice(0, 10)
-                    });
-                    addedCount += 1;
-                    if (addedCount === files.length) {
-                        saveBoardData();
-                        renderBoardGrid();
-                        showToast(`📎 ${addedCount}개 자료가 뒷면 게시판에 붙었습니다!`);
-                    }
-                };
-                reader.readAsDataURL(file);
-            });
-
-            event.target.value = '';
-        }
-
-        function deleteBoardItem(event, itemId) {
-            event.stopPropagation();
-            const childIds = new Set([itemId]);
-            let expanded = true;
-            while (expanded) {
-                expanded = false;
-                boardItems.forEach((item) => {
-                    if (childIds.has(item.parentId) && !childIds.has(item.id)) {
-                        childIds.add(item.id);
-                        expanded = true;
-                    }
+            const storeSection = document.getElementById('store-items-section');
+            const storeGrid = document.getElementById('store-items-grid');
+            if (npc.isStore) {
+                storeSection.classList.remove('hidden');
+                storeGrid.innerHTML = '';
+                STORE_ITEMS.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'border border-slate-200 rounded-2xl p-3 flex items-center justify-between gap-2 bg-slate-50';
+                    card.innerHTML = `
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-2xl">${item.icon}</span>
+                            <div>
+                                <div class="font-bold text-xs sm:text-sm text-slate-900">${item.name}</div>
+                                <div class="text-[11px] text-slate-500">${item.price.toLocaleString()}원 · ${item.desc}</div>
+                            </div>
+                        </div>
+                        <button onclick="buyStoreItem('${item.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black px-3 py-1.5 rounded-xl cursor-pointer shrink-0">
+                            구매
+                        </button>
+                    `;
+                    storeGrid.appendChild(card);
                 });
+            } else {
+                storeSection.classList.add('hidden');
             }
-            boardItems = boardItems.filter((item) => !childIds.has(item.id));
-            saveBoardData();
-            renderBoardGrid();
-            showToast('🗑️ 게시판에서 자료를 떼어냈습니다.');
+
+            updateHudCounts();
+            openModal('npc-modal');
         }
 
-        function renderBreadcrumb() {
-            const container = document.getElementById('folder-breadcrumb');
-            container.innerHTML = '';
-            const chain = [];
-            let cursor = currentFolderId;
-            while (cursor && cursor !== 'root') {
-                const folder = boardItems.find((i) => i.id === cursor);
-                if (!folder) break;
-                chain.unshift(folder);
-                cursor = folder.parentId;
+        function buyStoreItem(itemId) {
+            const item = STORE_ITEMS.find(i => i.id === itemId);
+            if (!item) return;
+            if (coins < item.price) {
+                showToast('해빛코인이 부족합니다! 역사 퀴즈로 코인을 모아 보세요.');
+                return;
             }
-            chain.forEach((folder) => {
-                const sep = document.createElement('span');
-                sep.className = 'text-amber-500';
-                sep.textContent = '›';
-                container.appendChild(sep);
+            coins -= item.price;
+            localStorage.setItem('habbit_coins', String(coins));
 
-                const btn = document.createElement('button');
-                btn.className = 'hover:text-amber-700 px-2 py-0.5 rounded-lg hover:bg-amber-100 transition cursor-pointer';
-                btn.textContent = `📁 ${folder.title}`;
-                btn.onclick = () => navigateToFolder(folder.id);
-                container.appendChild(btn);
-            });
+            const existing = bagItems.find(b => b.id === item.id);
+            if (existing) {
+                existing.qty += 1;
+            } else {
+                bagItems.push({ id: item.id, name: item.name, icon: item.icon, qty: 1 });
+            }
+            localStorage.setItem('habbit_bag', JSON.stringify(bagItems));
+            updateHudCounts();
+            showToast(`${item.icon} ${item.name} 구매 완료! 가방에 담겼어요.`);
         }
 
-        function renderBoardGrid() {
-            renderBreadcrumb();
-            const grid = document.getElementById('board-items-grid');
-            grid.innerHTML = '';
-
-            const itemsInFolder = boardItems.filter((item) => (item.parentId || 'root') === currentFolderId);
-            itemsInFolder.sort((a, b) => {
-                if (a.type === 'folder' && b.type !== 'folder') return -1;
-                if (a.type !== 'folder' && b.type === 'folder') return 1;
-                return 0;
-            });
-
-            if (itemsInFolder.length === 0) {
-                grid.innerHTML = `
-                    <div class="col-span-full bg-white/80 backdrop-blur-sm rounded-2xl p-8 text-center border-2 border-dashed border-amber-800/30">
-                        <div class="text-3xl mb-2">📭</div>
-                        <div class="font-bold text-slate-700 text-sm">이 폴더에는 아직 붙인 자료가 없습니다.</div>
-                        <div class="text-xs text-slate-500 mt-1">위의 버튼으로 새 폴더, 사진, 그림, 문서 파일을 붙여보세요!</div>
+        function openBagModal() {
+            updateHudCounts();
+            const list = document.getElementById('bag-items-list');
+            if (!bagItems.length) {
+                list.innerHTML = '<div class="text-center text-slate-500 py-8">가방이 비어 있어요. 운동장 옆 해빛24 편의점에서 간식을 사 보세요!</div>';
+            } else {
+                list.innerHTML = bagItems.map(item => `
+                    <div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-2xl px-4 py-2.5">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-xl">${item.icon}</span>
+                            <span class="font-bold text-slate-800">${item.name}</span>
+                        </div>
+                        <span class="text-xs font-black bg-slate-200 text-slate-800 px-2.5 py-1 rounded-full">${item.qty}개</span>
                     </div>
-                `;
+                `).join('');
+            }
+            openModal('bag-modal');
+        }
+
+        // ==========================================
+        // 6. 뒷면 게시판 CRUD & JSON 내보내기/불러오기
+        // ==========================================
+        function openBoardModal() {
+            renderBoardUI();
+            openModal('board-modal');
+        }
+
+        function renderBoardUI() {
+            const tabsEl = document.getElementById('board-folder-tabs');
+            const selectEl = document.getElementById('post-folder-select');
+
+            tabsEl.innerHTML = '';
+            boardData.folders.forEach(folder => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                const active = activeFolderFilter === folder;
+                btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                    active ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-950 hover:bg-amber-200'
+                }`;
+                btn.textContent = folder;
+                btn.onclick = () => {
+                    activeFolderFilter = folder;
+                    renderBoardUI();
+                };
+                tabsEl.appendChild(btn);
+            });
+
+            const writableFolders = boardData.folders.filter(f => f !== '전체보기');
+            selectEl.innerHTML = (writableFolders.length ? writableFolders : ['일반']).map(f =>
+                `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`
+            ).join('');
+
+            const gridEl = document.getElementById('board-cards-grid');
+            const filtered = activeFolderFilter === '전체보기'
+                ? boardData.posts
+                : boardData.posts.filter(p => p.folder === activeFolderFilter);
+
+            if (!filtered.length) {
+                gridEl.innerHTML = '<div class="col-span-full text-center text-slate-500 py-10 bg-white rounded-2xl border border-amber-200">이 폴더에 아직 붙여진 자료가 없습니다. 위 양식에서 첫 게시물을 붙여 보세요!</div>';
                 return;
             }
 
-            itemsInFolder.forEach((item) => {
-                const card = document.createElement('div');
-                const bgStyle = item.type === 'note'
-                    ? `background-color: ${item.color || '#fef08a'};`
-                    : 'background-color: #ffffff;';
-
-                card.className = 'relative rounded-2xl p-3.5 shadow-md hover:shadow-xl border border-black/10 transition transform hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer';
-                card.style = bgStyle;
-
-                const pin = document.createElement('div');
-                pin.className = 'w-3.5 h-3.5 rounded-full bg-rose-600 border-2 border-rose-900 shadow mx-auto -mt-5 mb-1.5';
-                card.appendChild(pin);
-
-                const delBtn = document.createElement('button');
-                delBtn.className = 'absolute top-2 right-2 w-6 h-6 rounded-full bg-black/10 hover:bg-rose-600 hover:text-white text-slate-600 text-xs flex items-center justify-center transition';
-                delBtn.title = '삭제';
-                delBtn.textContent = '✕';
-                delBtn.onclick = (e) => deleteBoardItem(e, item.id);
-                card.appendChild(delBtn);
-
-                const body = document.createElement('div');
-                body.className = 'space-y-2';
-
-                if (item.type === 'folder') {
-                    const count = boardItems.filter((child) => child.parentId === item.id).length;
-                    body.innerHTML = `
-                        <div class="text-4xl text-center py-2">📁</div>
-                        <div class="font-black text-slate-800 text-sm text-center truncate" title="${item.title}">${item.title}</div>
-                        <div class="text-[11px] text-slate-500 text-center">하위 항목 ${count}개</div>
-                    `;
-                    card.onclick = () => navigateToFolder(item.id);
-                } else if (item.type === 'image') {
-                    body.innerHTML = `
-                        <div class="w-full h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-                            <img src="${item.dataUrl}" alt="${item.title}" class="w-full h-full object-cover">
+            gridEl.innerHTML = filtered.map(post => `
+                <article class="bg-white rounded-2xl border border-amber-300 p-4 shadow-sm flex flex-col justify-between gap-3">
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">${escapeHtml(post.folder)}</span>
+                            <button onclick="deleteBoardItem('${post.id}')" class="text-xs text-rose-500 hover:text-rose-700 font-bold cursor-pointer">삭제</button>
                         </div>
-                        <div class="font-bold text-slate-800 text-xs truncate" title="${item.title}">🖼️ ${item.title}</div>
-                    `;
-                    card.onclick = () => openItemViewer(item);
-                } else if (item.type === 'file') {
-                    body.innerHTML = `
-                        <div class="w-full h-24 rounded-xl bg-indigo-50 border border-indigo-200 flex flex-col items-center justify-center p-2 text-center">
-                            <span class="text-3xl mb-1">📄</span>
-                            <span class="text-[10px] font-mono text-indigo-700 bg-white px-2 py-0.5 rounded border border-indigo-100">${item.fileSize || '파일'}</span>
-                        </div>
-                        <div class="font-bold text-slate-800 text-xs truncate" title="${item.title}">${item.title}</div>
-                    `;
-                    card.onclick = () => openItemViewer(item);
-                } else {
-                    body.innerHTML = `
-                        <div class="font-black text-slate-900 text-xs md:text-sm line-clamp-2">${item.title}</div>
-                        <p class="text-xs text-slate-700 whitespace-pre-line line-clamp-4 leading-relaxed">${item.content || ''}</p>
-                    `;
-                    card.onclick = () => openItemViewer(item);
-                }
-
-                card.appendChild(body);
-
-                const footer = document.createElement('div');
-                footer.className = 'mt-3 pt-2 border-t border-black/10 flex items-center justify-between text-[10px] text-slate-600';
-                footer.innerHTML = `<span>✍️ ${item.author || '익명'}</span><span>${item.date || ''}</span>`;
-                card.appendChild(footer);
-
-                grid.appendChild(card);
-            });
+                        <h4 class="font-black text-sm text-slate-900">${escapeHtml(post.title)}</h4>
+                        ${post.image ? `<img src="${post.image}" alt="${escapeHtml(post.title)}" class="w-full h-36 object-cover rounded-xl border border-slate-200">` : ''}
+                        <p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">${escapeHtml(post.content)}</p>
+                    </div>
+                    <div class="text-[11px] text-slate-400 pt-2 border-t border-slate-100 flex justify-between">
+                        <span>작성자: ${escapeHtml(post.author || currentNickname)}</span>
+                        <span>${escapeHtml(post.createdAt || '오늘')}</span>
+                    </div>
+                </article>
+            `).join('');
         }
 
-        function openItemViewer(item) {
-            if (document.pointerLockElement) document.exitPointerLock();
-            document.getElementById('iv-icon').textContent = item.type === 'image' ? '🖼️' : (item.type === 'file' ? '📄' : '📝');
-            document.getElementById('iv-title').textContent = item.title;
-            document.getElementById('iv-meta').textContent = `작성자: ${item.author || '역사탐험가'} · 등록일: ${item.date || ''}`;
-
-            const bodyEl = document.getElementById('iv-body');
-            const dlBtn = document.getElementById('iv-download-btn');
-
-            if (item.type === 'image') {
-                bodyEl.innerHTML = `<img src="${item.dataUrl}" alt="${item.title}" class="max-w-full max-h-[55vh] rounded-xl shadow-md border border-slate-200">`;
-                dlBtn.href = item.dataUrl;
-                dlBtn.download = item.fileName || `${item.title}.png`;
-                dlBtn.classList.remove('hidden');
-            } else if (item.type === 'file') {
-                bodyEl.innerHTML = `
-                    <div class="bg-white p-6 rounded-2xl border border-slate-200 text-center space-y-2 max-w-md w-full">
-                        <div class="text-5xl">📎</div>
-                        <div class="font-bold text-slate-800 text-sm break-all">${item.fileName || item.title}</div>
-                        <div class="text-xs text-slate-500">파일 크기: ${item.fileSize || '알 수 없음'}</div>
-                        <p class="text-xs text-slate-600 pt-2">아래 버튼으로 첨부 파일을 내려받을 수 있습니다.</p>
-                    </div>
-                `;
-                dlBtn.href = item.dataUrl;
-                dlBtn.download = item.fileName || item.title;
-                dlBtn.classList.remove('hidden');
-            } else {
-                bodyEl.innerHTML = `
-                    <div class="w-full max-w-lg rounded-2xl p-6 shadow border border-black/10 space-y-3" style="background-color: ${item.color || '#fef08a'};">
-                        <h4 class="font-black text-slate-900 text-base">${item.title}</h4>
-                        <p class="text-sm text-slate-800 whitespace-pre-line leading-relaxed">${item.content || ''}</p>
-                    </div>
-                `;
-                dlBtn.classList.add('hidden');
+        function addBoardFolder() {
+            const input = document.getElementById('new-folder-input');
+            const name = input.value.trim();
+            if (!name) return;
+            if (!boardData.folders.includes(name)) {
+                boardData.folders.push(name);
+                saveBoardData();
+                renderBoardUI();
             }
-
-            document.getElementById('item-viewer-modal').classList.remove('hidden');
+            input.value = '';
         }
 
-        function closeItemViewer() {
-            document.getElementById('item-viewer-modal').classList.add('hidden');
-        }
+        function createBoardItem(e) {
+            e.preventDefault();
+            const folder = document.getElementById('post-folder-select').value || '일반';
+            const title = document.getElementById('post-title-input').value.trim();
+            const content = document.getElementById('post-content-input').value.trim();
+            const fileInput = document.getElementById('post-image-input');
+            if (!title) return;
 
-        function exportBoardData() {
-            const payload = {
-                roomCode: currentRoomCode,
-                exportedAt: new Date().toISOString(),
-                items: boardItems
+            const finalizePost = (imageDataUrl) => {
+                boardData.posts.unshift({
+                    id: 'p-' + Date.now(),
+                    folder,
+                    title,
+                    content: content || '(내용 없음)',
+                    author: currentNickname,
+                    image: imageDataUrl || null,
+                    createdAt: new Date().toLocaleDateString('ko-KR')
+                });
+                saveBoardData();
+                renderBoardUI();
+                document.getElementById('post-title-input').value = '';
+                document.getElementById('post-content-input').value = '';
+                fileInput.value = '';
+                showToast('📌 뒷면 게시판과 3D 교실 뒷벽에 자료가 붙었어요!');
             };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+
+            if (fileInput.files && fileInput.files[0]) {
+                const reader = new FileReader();
+                reader.onload = () => finalizePost(reader.result);
+                reader.readAsDataURL(fileInput.files[0]);
+            } else {
+                finalizePost(null);
+            }
+        }
+
+        function deleteBoardItem(id) {
+            boardData.posts = boardData.posts.filter(p => p.id !== id);
+            saveBoardData();
+            renderBoardUI();
+        }
+
+        function exportBoardJson() {
+            const blob = new Blob([JSON.stringify(boardData, null, 2)], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `역사체험교실_게시판_${currentRoomCode}.json`;
-            document.body.appendChild(a);
+            a.download = `habbit-board-${currentRoomCode}.json`;
             a.click();
-            document.body.removeChild(a);
             URL.revokeObjectURL(url);
-            showToast('📤 게시판 자료가 JSON 파일로 내보내졌습니다.');
+            showToast('게시판 JSON 파일을 다운로드했어요!');
         }
 
-        function importBoardData(event) {
+        function importBoardJson(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = () => {
                 try {
-                    const parsed = JSON.parse(e.target.result);
-                    const incoming = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
-                    if (!incoming) {
-                        showToast('⚠️ 올바른 게시판 JSON 파일이 아닙니다.');
-                        return;
+                    const imported = JSON.parse(reader.result);
+                    if (Array.isArray(imported.posts)) {
+                        const existingIds = new Set(boardData.posts.map(p => p.id));
+                        imported.posts.forEach(p => {
+                            if (!existingIds.has(p.id)) {
+                                boardData.posts.push(p);
+                            }
+                        });
                     }
-                    const existingIds = new Set(boardItems.map((i) => i.id));
-                    incoming.forEach((item) => {
-                        if (!existingIds.has(item.id)) {
-                            boardItems.push(item);
-                        }
-                    });
+                    if (Array.isArray(imported.folders)) {
+                        imported.folders.forEach(f => {
+                            if (!boardData.folders.includes(f)) {
+                                boardData.folders.push(f);
+                            }
+                        });
+                    }
                     saveBoardData();
-                    renderBoardGrid();
-                    showToast('📥 게시판 자료를 성공적으로 불러왔습니다!');
+                    renderBoardUI();
+                    showToast('JSON 게시판 자료를 불러왔어요!');
                 } catch (err) {
-                    showToast('⚠️ 파일을 읽는 중 오류가 발생했습니다.');
+                    showToast('올바른 JSON 파일이 아닙니다.');
                 }
             };
             reader.readAsText(file);
             event.target.value = '';
         }
 
-        /* ============================================================================
-           5. 3D 교실 공간, 절차적 텍스처 및 1인칭 탐험 (WASD + 마우스 + F키)
-        ============================================================================ */
-        const ROOM_WIDTH = 16;
-        const ROOM_DEPTH = 20;
-        const ROOM_HEIGHT = 4.6;
-        const EYE_HEIGHT = 1.65;
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, s => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[s]));
+        }
 
-        let scene, camera, renderer;
-        let backBoardMesh, backBoardCanvas, backBoardCtx;
-        let interactables = [];
-        let colliders = [];
-        let activeInteractable = null;
-        let isModalOpen = false;
+        // ==========================================
+        // 7. 교실 공유 모달 (배포 URL 고정)
+        // ==========================================
+        function openShareModal() {
+            document.getElementById('room-code-input').value = currentRoomCode;
+            updateShareUrlBox();
+            openModal('share-modal');
+        }
 
-        const moveState = {
-            forward: false,
-            backward: false,
-            left: false,
-            right: false,
-            jump: false
+        function updateShareUrlBox() {
+            const isProdGithub = window.location.protocol === 'https:' && window.location.hostname.endsWith('github.io');
+            const base = isProdGithub
+                ? window.location.href.split('?')[0]
+                : 'https://sihoo31.github.io/history-classroom/';
+            document.getElementById('share-url-display').value = `${base}?room=${encodeURIComponent(currentRoomCode)}`;
+        }
+
+        function applyRoomCode() {
+            const nextCode = document.getElementById('room-code-input').value.trim().toUpperCase();
+            if (!nextCode) return;
+            currentRoomCode = nextCode;
+            boardData = loadBoardData();
+            activeFolderFilter = '전체보기';
+            updateHudCounts();
+            updateShareUrlBox();
+            rebuild3DBoardCards();
+            showToast(`교실 코드가 ${currentRoomCode}(으)로 변경되었어요!`);
+        }
+
+        function copyShareLink() {
+            const input = document.getElementById('share-url-display');
+            input.select();
+            navigator.clipboard?.writeText(input.value).catch(() => {});
+            showToast('초대 링크가 복사되었어요!');
+        }
+
+        // ==========================================
+        // 8. Three.js 3D 구역 (교실 / 복도 / 운동장 / 편의점)
+        // ==========================================
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 200);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // 조명
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.72);
+        scene.add(ambientLight);
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+        dirLight.position.set(12, 20, 10);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const zoneGroups = {
+            classroom: new THREE.Group(),
+            corridor: new THREE.Group(),
+            yard: new THREE.Group(),
+            store: new THREE.Group()
         };
-        let velocityY = 0;
-        let isGrounded = true;
-        let yaw = 0;
-        let pitch = 0;
-        let prevTime = performance.now();
+        Object.values(zoneGroups).forEach(g => scene.add(g));
 
-        function createWoodFloorTexture() {
-            const c = document.createElement('canvas');
-            c.width = 512;
-            c.height = 512;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#c89b6e';
-            ctx.fillRect(0, 0, 512, 512);
+        const interactables = [];
+        let boardCardsGroup = new THREE.Group();
 
-            const plankHeight = 64;
-            for (let y = 0; y < 512; y += plankHeight) {
-                const shade = ((y / plankHeight) % 2 === 0) ? '#c99c6f' : '#be8f62';
-                ctx.fillStyle = shade;
-                ctx.fillRect(0, y, 512, plankHeight);
-
-                ctx.strokeStyle = 'rgba(92, 56, 24, 0.35)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(0, y);
-                ctx.lineTo(512, y);
-                ctx.stroke();
-
-                const jointX = ((y / plankHeight) * 170 + 80) % 512;
-                ctx.beginPath();
-                ctx.moveTo(jointX, y);
-                ctx.lineTo(jointX, y + plankHeight);
-                ctx.stroke();
-
-                ctx.strokeStyle = 'rgba(110, 68, 30, 0.14)';
-                ctx.lineWidth = 1;
-                for (let g = 8; g < plankHeight; g += 12) {
-                    ctx.beginPath();
-                    ctx.moveTo(0, y + g);
-                    ctx.bezierCurveTo(170, y + g - 3, 340, y + g + 3, 512, y + g);
-                    ctx.stroke();
-                }
-            }
-            const tex = new THREE.CanvasTexture(c);
-            tex.wrapS = THREE.RepeatWrapping;
-            tex.wrapT = THREE.RepeatWrapping;
-            tex.repeat.set(4, 5);
-            return tex;
-        }
-
-        function createChalkboardTexture() {
-            const c = document.createElement('canvas');
-            c.width = 1024;
-            c.height = 420;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#14452f';
-            ctx.fillRect(0, 0, 1024, 420);
-
-            ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(16, 16, 992, 388);
-
-            ctx.fillStyle = '#fef08a';
-            ctx.font = 'bold 34px "Noto Sans KR", sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('📌 오늘의 한국사 판서 — 우리 역사의 빛나는 유산', 44, 72);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '24px "Noto Sans KR", sans-serif';
-            ctx.fillText('1. 고조선(단군왕검) → 삼국(고구려·백제·신라) → 남북국(발해·통일신라)', 52, 134);
-            ctx.fillText('2. 고려(1377년 직지심체요절 · 팔만대장경 · 청자)', 52, 184);
-            ctx.fillText('3. 조선(1446년 훈민정음 해례본 · 1592년 거북선 · 1861년 대동여지도)', 52, 234);
-
-            ctx.fillStyle = '#86efac';
-            ctx.font = 'bold 22px "Noto Sans KR", sans-serif';
-            ctx.fillText('💡 칠판이나 유물·뒷면 게시판 앞에 다가가 [F] 키를 누르면 자세히 학습할 수 있습니다!', 52, 315);
-
-            ctx.fillStyle = '#fde68a';
-            ctx.font = '20px "Noto Sans KR", sans-serif';
-            ctx.fillText('우리 반 급훈: "어제를 배워 오늘을 밝히고, 내일을 열어가는 역사 탐험대"', 52, 362);
-
-            return new THREE.CanvasTexture(c);
-        }
-
-        function createTaegeukgiTexture() {
-            const c = document.createElement('canvas');
-            c.width = 300;
-            c.height = 200;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, 300, 200);
-
-            const cx = 150;
-            const cy = 100;
-            const r = 46;
-
-            ctx.fillStyle = '#cd2e3a';
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, Math.PI, 0, false);
-            ctx.fill();
-
-            ctx.fillStyle = '#0047a0';
-            ctx.beginPath();
-            ctx.arc(cx, cy, r, 0, Math.PI, false);
-            ctx.fill();
-
-            ctx.fillStyle = '#cd2e3a';
-            ctx.beginPath();
-            ctx.arc(cx - r / 2, cy, r / 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#0047a0';
-            ctx.beginPath();
-            ctx.arc(cx + r / 2, cy, r / 2, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.fillStyle = '#111827';
-            const drawTrigram = (angleDeg, bars) => {
-                ctx.save();
-                ctx.translate(cx, cy);
-                ctx.rotate((angleDeg * Math.PI) / 180);
-                bars.forEach((solid, idx) => {
-                    const yPos = -68 - idx * 8;
-                    if (solid) {
-                        ctx.fillRect(-14, yPos, 28, 4.5);
-                    } else {
-                        ctx.fillRect(-14, yPos, 11.5, 4.5);
-                        ctx.fillRect(2.5, yPos, 11.5, 4.5);
-                    }
-                });
-                ctx.restore();
-            };
-
-            drawTrigram(-33.7, [1, 1, 1]);
-            drawTrigram(33.7, [0, 1, 0]);
-            drawTrigram(213.7, [1, 0, 1]);
-            drawTrigram(146.3, [0, 0, 0]);
-
-            return new THREE.CanvasTexture(c);
-        }
-
-        function createSignTexture(title, subtitle, bgColor = '#1e293b', accentColor = '#fbbf24') {
-            const c = document.createElement('canvas');
-            c.width = 512;
-            c.height = 128;
-            const ctx = c.getContext('2d');
-            ctx.fillStyle = bgColor;
-            ctx.fillRect(0, 0, 512, 128);
-            ctx.strokeStyle = accentColor;
-            ctx.lineWidth = 6;
-            ctx.strokeRect(6, 6, 500, 116);
-
-            ctx.fillStyle = accentColor;
-            ctx.font = 'bold 30px "Noto Sans KR", sans-serif';
+        function makeTextTexture(text, bg = '#1e293b', fg = '#ffffff', fontSize = 36, width = 512, height = 128) {
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = fg;
+            ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
             ctx.textAlign = 'center';
-            ctx.fillText(title, 256, 54);
-
-            ctx.fillStyle = '#f8fafc';
-            ctx.font = '20px "Noto Sans KR", sans-serif';
-            ctx.fillText(subtitle, 256, 94);
-
-            return new THREE.CanvasTexture(c);
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, width / 2, height / 2);
+            return new THREE.CanvasTexture(canvas);
         }
 
-        function update3DBackBoardTexture() {
-            if (!backBoardCanvas || !backBoardCtx || !backBoardMesh) return;
-            const ctx = backBoardCtx;
-            const w = backBoardCanvas.width;
-            const h = backBoardCanvas.height;
+        function createNpcMesh(labelText, shirtColor = 0x2563eb) {
+            const group = new THREE.Group();
+            const body = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.32, 0.38, 1.15, 16),
+                new THREE.MeshStandardMaterial({ color: shirtColor })
+            );
+            body.position.y = 0.58;
+            body.castShadow = true;
 
-            ctx.fillStyle = '#c68b59';
-            ctx.fillRect(0, 0, w, h);
+            const head = new THREE.Mesh(
+                new THREE.SphereGeometry(0.28, 16, 16),
+                new THREE.MeshStandardMaterial({ color: 0xfde68a })
+            );
+            head.position.y = 1.45;
+            head.castShadow = true;
 
-            ctx.fillStyle = 'rgba(130, 82, 38, 0.25)';
-            for (let x = 16; x < w; x += 28) {
-                for (let y = 16; y < h; y += 28) {
-                    ctx.fillRect(x, y, 4, 4);
-                }
-            }
+            const tag = new THREE.Mesh(
+                new THREE.PlaneGeometry(1.7, 0.42),
+                new THREE.MeshBasicMaterial({ map: makeTextTexture(labelText, '#0f172a', '#fde047', 26, 512, 128), side: THREE.DoubleSide })
+            );
+            tag.position.y = 2.02;
 
-            ctx.fillStyle = '#451a03';
-            ctx.fillRect(0, 0, w, 58);
-            ctx.fillStyle = '#fde68a';
-            ctx.font = 'bold 26px "Noto Sans KR", sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText(`📌 우리 반 역사 탐구 게시판 [${currentRoomCode}] — [F] 키로 폴더·사진·파일 부착`, 28, 38);
-
-            const visibleItems = boardItems.slice(0, 8);
-            const cols = 4;
-            const cardW = 216;
-            const cardH = 142;
-            const gapX = 24;
-            const gapY = 22;
-            const startX = 36;
-            const startY = 82;
-
-            visibleItems.forEach((item, idx) => {
-                const col = idx % cols;
-                const row = Math.floor(idx / cols);
-                const x = startX + col * (cardW + gapX);
-                const y = startY + row * (cardH + gapY);
-
-                ctx.fillStyle = item.type === 'note' ? (item.color || '#fef08a') : '#ffffff';
-                ctx.fillRect(x, y, cardW, cardH);
-
-                ctx.strokeStyle = 'rgba(15, 23, 42, 0.25)';
-                ctx.lineWidth = 2;
-                ctx.strokeRect(x, y, cardW, cardH);
-
-                ctx.fillStyle = '#dc2626';
-                ctx.beginPath();
-                ctx.arc(x + cardW / 2, y + 10, 6, 0, Math.PI * 2);
-                ctx.fill();
-
-                const badge = item.type === 'folder' ? '📁 폴더'
-                    : item.type === 'image' ? '🖼️ 사진/그림'
-                    : item.type === 'file' ? '📄 파일'
-                    : '📝 메모';
-
-                ctx.fillStyle = '#475569';
-                ctx.font = 'bold 14px "Noto Sans KR", sans-serif';
-                ctx.textAlign = 'left';
-                ctx.fillText(badge, x + 12, y + 34);
-
-                ctx.fillStyle = '#0f172a';
-                ctx.font = 'bold 17px "Noto Sans KR", sans-serif';
-                const shortTitle = (item.title || '').length > 13 ? item.title.slice(0, 13) + '…' : (item.title || '');
-                ctx.fillText(shortTitle, x + 12, y + 62);
-
-                ctx.fillStyle = '#334155';
-                ctx.font = '14px "Noto Sans KR", sans-serif';
-                const subText = item.type === 'note'
-                    ? ((item.content || '').replace(/\n/g, ' ').slice(0, 18) || '메모 내용')
-                    : (item.fileSize || `작성자: ${item.author || '학생'}`);
-                ctx.fillText(subText, x + 12, y + 92);
-
-                ctx.fillStyle = '#64748b';
-                ctx.font = '12px "Noto Sans KR", sans-serif';
-                ctx.fillText(`✍️ ${item.author || '역사탐험가'}`, x + 12, y + 126);
-            });
-
-            if (boardItems.length > 8) {
-                ctx.fillStyle = '#fef08a';
-                ctx.font = 'bold 16px "Noto Sans KR", sans-serif';
-                ctx.textAlign = 'right';
-                ctx.fillText(`+ 외 ${boardItems.length - 8}개 자료가 게시판에 있습니다`, w - 32, h - 18);
-            }
-
-            if (backBoardMesh.material.map) {
-                backBoardMesh.material.map.dispose();
-            }
-            const tex = new THREE.CanvasTexture(backBoardCanvas);
-            tex.needsUpdate = true;
-            backBoardMesh.material.map = tex;
-            backBoardMesh.material.needsUpdate = true;
+            group.add(body, head, tag);
+            return group;
         }
 
-        function registerCollider(minX, maxX, minZ, maxZ) {
-            colliders.push({ minX, maxX, minZ, maxZ });
-        }
-
-        function registerInteractable(mesh, label, callback, radius = 3.6) {
-            interactables.push({ mesh, label, callback, radius });
-        }
-
-        function initClassroomScene() {
-            const container = document.getElementById('canvas-container');
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color('#e2e8f0');
-
-            camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 80);
-            camera.position.set(0, EYE_HEIGHT, 4.5);
-            camera.rotation.order = 'YXZ';
-
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            container.appendChild(renderer.domElement);
-
-            const ambientLight = new THREE.AmbientLight('#ffffff', 0.75);
-            scene.add(ambientLight);
-
-            const dirLight = new THREE.DirectionalLight('#fffbeb', 0.85);
-            dirLight.position.set(6, 9, 4);
-            dirLight.castShadow = true;
-            dirLight.shadow.mapSize.width = 1024;
-            dirLight.shadow.mapSize.height = 1024;
-            scene.add(dirLight);
-
-            const fillLight = new THREE.PointLight('#fef3c7', 0.45, 22);
-            fillLight.position.set(-4, 3.5, -5);
-            scene.add(fillLight);
-
-            /* 바닥과 천장 */
-            const floorTex = createWoodFloorTexture();
+        function buildClassroomZone() {
+            const g = zoneGroups.classroom;
+            // 따뜻한 나무 교실 바닥
             const floor = new THREE.Mesh(
-                new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_DEPTH),
-                new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65, metalness: 0.05 })
+                new THREE.PlaneGeometry(22, 24),
+                new THREE.MeshStandardMaterial({ color: 0xc6925e, roughness: 0.75 })
             );
             floor.rotation.x = -Math.PI / 2;
             floor.receiveShadow = true;
-            scene.add(floor);
+            g.add(floor);
 
-            const ceiling = new THREE.Mesh(
-                new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_DEPTH),
-                new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.9 })
+            // 앞벽 / 뒷벽 / 좌측 창가벽 / 우측 복도벽
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+            const frontWall = new THREE.Mesh(new THREE.BoxGeometry(22, 5, 0.4), wallMat);
+            frontWall.position.set(0, 2.5, -12);
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(22, 5, 0.4), wallMat);
+            backWall.position.set(0, 2.5, 12);
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 24), wallMat);
+            leftWall.position.set(-11, 2.5, 0);
+
+            // 우측 복도벽(앞문·뒷문 통로 확보)
+            const rightWallFront = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 8.5), wallMat);
+            rightWallFront.position.set(11, 2.5, -7.75);
+            const rightWallMid = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 9.5), wallMat);
+            rightWallMid.position.set(11, 2.5, 0.25);
+            const rightWallBack = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5, 2.5), wallMat);
+            rightWallBack.position.set(11, 2.5, 10.75);
+            g.add(frontWall, backWall, leftWall, rightWallFront, rightWallMid, rightWallBack);
+
+            // 앞면 칠판
+            const board = new THREE.Mesh(
+                new THREE.BoxGeometry(9.5, 2.5, 0.15),
+                new THREE.MeshStandardMaterial({ color: 0x14532d })
             );
-            ceiling.rotation.x = Math.PI / 2;
-            ceiling.position.y = ROOM_HEIGHT;
-            scene.add(ceiling);
+            board.position.set(0, 2.3, -11.75);
+            g.add(board);
 
-            for (let z = -6; z <= 6; z += 6) {
-                const lamp = new THREE.Mesh(
-                    new THREE.BoxGeometry(3.2, 0.12, 0.55),
-                    new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#fef9c3', emissiveIntensity: 0.55 })
-                );
-                lamp.position.set(-2.5, ROOM_HEIGHT - 0.07, z);
-                scene.add(lamp);
-
-                const lamp2 = lamp.clone();
-                lamp2.position.set(2.5, ROOM_HEIGHT - 0.07, z);
-                scene.add(lamp2);
-            }
-
-            /* 벽면 */
-            const wallMat = new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.85 });
-            const frontWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_HEIGHT), wallMat);
-            frontWall.position.set(0, ROOM_HEIGHT / 2, -ROOM_DEPTH / 2);
-            scene.add(frontWall);
-
-            const backWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_WIDTH, ROOM_HEIGHT), wallMat);
-            backWall.rotation.y = Math.PI;
-            backWall.position.set(0, ROOM_HEIGHT / 2, ROOM_DEPTH / 2);
-            scene.add(backWall);
-
-            const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_DEPTH, ROOM_HEIGHT), wallMat);
-            leftWall.rotation.y = Math.PI / 2;
-            leftWall.position.set(-ROOM_WIDTH / 2, ROOM_HEIGHT / 2, 0);
-            scene.add(leftWall);
-
-            const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(ROOM_DEPTH, ROOM_HEIGHT), wallMat);
-            rightWall.rotation.y = -Math.PI / 2;
-            rightWall.position.set(ROOM_WIDTH / 2, ROOM_HEIGHT / 2, 0);
-            scene.add(rightWall);
-
-            /* 좌측 창가 창문 프레임 & 바깥 하늘 */
-            for (let z = -6.5; z <= 6.5; z += 4.3) {
-                const winGlass = new THREE.Mesh(
-                    new THREE.PlaneGeometry(2.8, 1.8),
-                    new THREE.MeshBasicMaterial({ color: '#bae6fd' })
-                );
-                winGlass.rotation.y = Math.PI / 2;
-                winGlass.position.set(-ROOM_WIDTH / 2 + 0.03, 2.25, z);
-                scene.add(winGlass);
-
-                const frameTop = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.14, 0.08, 2.9),
-                    new THREE.MeshStandardMaterial({ color: '#e2e8f0' })
-                );
-                frameTop.position.set(-ROOM_WIDTH / 2 + 0.06, 3.15, z);
-                scene.add(frameTop);
-
-                const frameBottom = frameTop.clone();
-                frameBottom.position.y = 1.35;
-                scene.add(frameBottom);
-            }
-
-            /* 앞면 칠판 + 태극기 + 급훈 */
-            const chalkboardTex = createChalkboardTexture();
-            const chalkboard = new THREE.Mesh(
-                new THREE.BoxGeometry(7.6, 2.3, 0.12),
-                new THREE.MeshStandardMaterial({ map: chalkboardTex, roughness: 0.7 })
+            // 교탁
+            const podium = new THREE.Mesh(
+                new THREE.BoxGeometry(2.2, 1.0, 1.1),
+                new THREE.MeshStandardMaterial({ color: 0x78350f })
             );
-            chalkboard.position.set(0, 2.15, -ROOM_DEPTH / 2 + 0.12);
-            chalkboard.castShadow = true;
-            scene.add(chalkboard);
-            registerInteractable(chalkboard, '앞면 칠판 연표 살펴보기 (역사 퀴즈)', () => openHistoryModal('chalkboard'), 4.5);
-
-            const taegeukTex = createTaegeukgiTexture();
-            const flag = new THREE.Mesh(
-                new THREE.PlaneGeometry(1.05, 0.7),
-                new THREE.MeshStandardMaterial({ map: taegeukTex })
-            );
-            flag.position.set(-5.2, 2.65, -ROOM_DEPTH / 2 + 0.05);
-            scene.add(flag);
-
-            const mottoSign = new THREE.Mesh(
-                new THREE.PlaneGeometry(2.2, 0.55),
-                new THREE.MeshStandardMaterial({ map: createSignTexture('우리 반 급훈', '어제를 배워 오늘을 밝히자', '#1e3a8a', '#fde047') })
-            );
-            mottoSign.position.set(5.2, 2.65, -ROOM_DEPTH / 2 + 0.05);
-            scene.add(mottoSign);
-
-            /* 교탁 & 국보 훈민정음 해례본 */
-            const podiumMat = new THREE.MeshStandardMaterial({ color: '#8b5a2b', roughness: 0.6 });
-            const podium = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.05, 0.85), podiumMat);
-            podium.position.set(0, 0.525, -7.2);
+            podium.position.set(0, 0.5, -8.3);
             podium.castShadow = true;
-            podium.receiveShadow = true;
-            scene.add(podium);
-            registerCollider(-0.9, 0.9, -7.68, -6.72);
+            g.add(podium);
 
-            const hunminBook = new THREE.Mesh(
-                new THREE.BoxGeometry(0.46, 0.09, 0.34),
-                new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.45 })
-            );
-            hunminBook.position.set(-0.25, 1.095, -7.2);
-            hunminBook.rotation.y = 0.25;
-            scene.add(hunminBook);
-            registerInteractable(hunminBook, '교탁 위 [훈민정음 해례본] 살펴보기', () => openHistoryModal('hunmin'), 3.4);
+            // 학생 책상 & 원형 의자 배치
+            const deskMat = new THREE.MeshStandardMaterial({ color: 0xd9a066 });
+            const chairMat = new THREE.MeshStandardMaterial({ color: 0x475569 });
+            for (let r = 0; r < 3; r++) {
+                for (let c = 0; c < 3; c++) {
+                    const x = -5 + c * 5;
+                    const z = -3.5 + r * 3.8;
+                    const desk = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.78, 0.9), deskMat);
+                    desk.position.set(x, 0.39, z);
+                    desk.castShadow = true;
+                    const chair = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.45, 12), chairMat);
+                    chair.position.set(x, 0.225, z + 0.85);
+                    g.add(desk, chair);
+                }
+            }
 
-            /* 창가 전시대: 거북선 & 직지심체요절 */
-            const showcaseMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.35, metalness: 0.2 });
-            const showcase1 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), showcaseMat);
-            showcase1.position.set(-5.8, 0.5, -3.5);
-            showcase1.castShadow = true;
-            scene.add(showcase1);
-            registerCollider(-6.45, -5.15, -4.15, -2.85);
+            // 유물 전시대 (원통형 받침 + 유물 오브젝트)
+            ARTIFACTS.forEach(art => {
+                const group = new THREE.Group();
+                group.position.set(...art.pos);
 
-            const turtleHull = new THREE.Mesh(
-                new THREE.BoxGeometry(0.55, 0.16, 0.85),
-                new THREE.MeshStandardMaterial({ color: '#4d7c0f', roughness: 0.5 })
-            );
-            turtleHull.position.set(-5.8, 1.1, -3.5);
-            scene.add(turtleHull);
-            registerInteractable(turtleHull, '전시대 [거북선 모형] 살펴보기', () => openHistoryModal('geobukseon'), 3.6);
+                if (art.id !== 'timeline' && art.id !== 'daedong') {
+                    const pedestal = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.55, 0.65, 0.95, 20),
+                        new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+                    );
+                    pedestal.position.y = -0.45;
+                    group.add(pedestal);
+                }
 
-            const showcase2 = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.0, 1.2), showcaseMat);
-            showcase2.position.set(-5.8, 0.5, 1.5);
-            showcase2.castShadow = true;
-            scene.add(showcase2);
-            registerCollider(-6.45, -5.15, 0.85, 2.15);
+                let relicMesh;
+                const relicMat = new THREE.MeshStandardMaterial({ color: art.color, roughness: 0.35, metalness: 0.2 });
+                if (art.shape === 'book') {
+                    relicMesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.16, 0.5), relicMat);
+                } else if (art.shape === 'ship') {
+                    relicMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.45, 1.1, 14), relicMat);
+                    relicMesh.rotation.z = Math.PI / 2;
+                } else if (art.shape === 'pillar') {
+                    relicMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.75, 18), relicMat);
+                } else {
+                    relicMesh = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 0.12), relicMat);
+                }
+                relicMesh.castShadow = true;
+                group.add(relicMesh);
 
-            const jikjiBook = new THREE.Mesh(
-                new THREE.BoxGeometry(0.42, 0.12, 0.32),
-                new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.5 })
-            );
-            jikjiBook.position.set(-5.8, 1.08, 1.5);
-            scene.add(jikjiBook);
-            registerInteractable(jikjiBook, '전시대 [직지심체요절] 살펴보기', () => openHistoryModal('jikji'), 3.6);
+                const label = new THREE.Mesh(
+                    new THREE.PlaneGeometry(1.8, 0.38),
+                    new THREE.MeshBasicMaterial({ map: makeTextTexture(art.title, '#1e293b', '#fef08a', 24, 512, 110), side: THREE.DoubleSide })
+                );
+                label.position.y = 0.85;
+                group.add(label);
 
-            /* 복도 쪽 벽면: 대동여지도 */
-            const daedongMap = new THREE.Mesh(
-                new THREE.BoxGeometry(0.08, 1.8, 1.3),
-                new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.6 })
-            );
-            daedongMap.position.set(ROOM_WIDTH / 2 - 0.08, 2.0, -2.5);
-            scene.add(daedongMap);
-            registerInteractable(daedongMap, '벽면 [대동여지도] 살펴보기', () => openHistoryModal('daedong'), 4.0);
-
-            /* 뒷면 대형 게시판 (폴더·사진·그림·파일 부착 공간) */
-            backBoardCanvas = document.createElement('canvas');
-            backBoardCanvas.width = 1024;
-            backBoardCanvas.height = 420;
-            backBoardCtx = backBoardCanvas.getContext('2d');
-
-            const boardFrame = new THREE.Mesh(
-                new THREE.BoxGeometry(8.4, 3.55, 0.14),
-                new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.65 })
-            );
-            boardFrame.position.set(0, 2.05, ROOM_DEPTH / 2 - 0.14);
-            scene.add(boardFrame);
-
-            backBoardMesh = new THREE.Mesh(
-                new THREE.PlaneGeometry(8.1, 3.3),
-                new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.75 })
-            );
-            backBoardMesh.rotation.y = Math.PI;
-            backBoardMesh.position.set(0, 2.05, ROOM_DEPTH / 2 - 0.22);
-            scene.add(backBoardMesh);
-
-            update3DBackBoardTexture();
-            registerInteractable(backBoardMesh, '뒷면 게시판 열기 (폴더·사진·그림·파일 부착)', () => openBoardModal(), 4.8);
-
-            /* 일반 교실 책상과 의자 배치 */
-            const deskTopMat = new THREE.MeshStandardMaterial({ color: '#deb887', roughness: 0.55 });
-            const legMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.5, metalness: 0.3 });
-            const chairMat = new THREE.MeshStandardMaterial({ color: '#3b82f6', roughness: 0.6 });
-
-            const deskXPositions = [-3.8, -1.3, 1.3, 3.8];
-            const deskZPositions = [-4.2, -1.7, 0.8, 3.3];
-
-            deskZPositions.forEach((zPos) => {
-                deskXPositions.forEach((xPos) => {
-                    const deskGroup = new THREE.Group();
-                    const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.06, 0.68), deskTopMat);
-                    top.position.set(0, 0.76, 0);
-                    top.castShadow = true;
-                    top.receiveShadow = true;
-                    deskGroup.add(top);
-
-                    const legOffsets = [
-                        [-0.5, -0.28], [0.5, -0.28],
-                        [-0.5, 0.28], [0.5, 0.28]
-                    ];
-                    legOffsets.forEach(([lx, lz]) => {
-                        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.76, 8), legMat);
-                        leg.position.set(lx, 0.38, lz);
-                        deskGroup.add(leg);
-                    });
-
-                    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.05, 0.48), chairMat);
-                    seat.position.set(0, 0.45, 0.56);
-                    deskGroup.add(seat);
-
-                    const back = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.34, 0.05), chairMat);
-                    back.position.set(0, 0.64, 0.78);
-                    deskGroup.add(back);
-
-                    deskGroup.position.set(xPos, 0, zPos);
-                    scene.add(deskGroup);
-
-                    registerCollider(xPos - 0.62, xPos + 0.62, zPos - 0.4, zPos + 0.88);
+                g.add(group);
+                interactables.push({
+                    zone: 'classroom',
+                    pos: new THREE.Vector3(...art.pos),
+                    radius: 2.8,
+                    prompt: `${art.title} 탐구 및 퀴즈`,
+                    action: () => openArtifactModal(art)
                 });
             });
-        }
 
-        function checkCollision(nextX, nextZ) {
-            const pad = 0.42;
-            const maxX = ROOM_WIDTH / 2 - pad;
-            const maxZ = ROOM_DEPTH / 2 - pad;
-            if (nextX < -maxX || nextX > maxX || nextZ < -maxZ || nextZ > maxZ) {
-                return true;
-            }
-            for (const box of colliders) {
-                if (
-                    nextX + pad > box.minX &&
-                    nextX - pad < box.maxX &&
-                    nextZ + pad > box.minZ &&
-                    nextZ - pad < box.maxZ
-                ) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        function updateInteractableTarget() {
-            const crosshair = document.getElementById('crosshair');
-            const promptEl = document.getElementById('interact-prompt');
-            const labelEl = document.getElementById('interact-label');
-
-            const forwardVec = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
-            let bestTarget = null;
-            let bestScore = Infinity;
-
-            interactables.forEach((item) => {
-                const targetPos = new THREE.Vector3();
-                item.mesh.getWorldPosition(targetPos);
-                const toTarget = targetPos.clone().sub(camera.position);
-                const dist = toTarget.length();
-                if (dist <= item.radius) {
-                    const dir = toTarget.clone().normalize();
-                    const alignment = forwardVec.dot(dir);
-                    if (alignment > 0.72) {
-                        const score = dist * (1.2 - alignment);
-                        if (score < bestScore) {
-                            bestScore = score;
-                            bestTarget = item;
-                        }
-                    }
-                }
+            // 담임쌤 NPC
+            const homeroomNpc = createNpcMesh('김민지 담임쌤', 0x059669);
+            homeroomNpc.position.set(2.4, 0, -8.3);
+            g.add(homeroomNpc);
+            interactables.push({
+                zone: 'classroom',
+                pos: new THREE.Vector3(2.4, 0, -8.3),
+                radius: 2.7,
+                prompt: '김민지 담임쌤과 대화하기',
+                action: () => openNpcModal('homeroom')
             });
 
-            activeInteractable = bestTarget;
-            if (activeInteractable) {
-                crosshair.classList.add('active');
-                labelEl.textContent = activeInteractable.label;
-                promptEl.classList.remove('hidden');
-            } else {
-                crosshair.classList.remove('active');
-                promptEl.classList.add('hidden');
+            // 교실 앞문 & 뒷문 (복도 이동)
+            const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+            frontDoor.position.set(10.95, 1.2, -1.75);
+            const backDoor = new THREE.Mesh(new THREE.BoxGeometry(0.25, 2.4, 2.2), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+            backDoor.position.set(10.95, 1.2, 7.25);
+            g.add(frontDoor, backDoor);
+
+            interactables.push({
+                zone: 'classroom',
+                pos: new THREE.Vector3(10.2, 0, -1.75),
+                radius: 2.5,
+                prompt: '교실 앞문으로 복도 나가기',
+                action: () => switchZone('corridor', 0, 0, 12)
+            });
+            interactables.push({
+                zone: 'classroom',
+                pos: new THREE.Vector3(10.2, 0, 7.25),
+                radius: 2.5,
+                prompt: '교실 뒷문으로 복도 나가기',
+                action: () => switchZone('corridor', 0, 0, 12)
+            });
+
+            // 뒷면 게시판 (3D 카드 그룹 포함)
+            const wallBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(10, 2.8, 0.14),
+                new THREE.MeshStandardMaterial({ color: 0x78350f })
+            );
+            wallBoard.position.set(0, 2.2, 11.75);
+            boardCardsGroup.position.set(0, 2.2, 11.66);
+            g.add(wallBoard, boardCardsGroup);
+            rebuild3DBoardCards();
+
+            interactables.push({
+                zone: 'classroom',
+                pos: new THREE.Vector3(0, 0, 10.3),
+                radius: 3.2,
+                prompt: '2학년 3반 뒷면 역사 게시판 열기',
+                action: () => openBoardModal()
+            });
+        }
+
+        function rebuild3DBoardCards() {
+            while (boardCardsGroup.children.length > 0) {
+                boardCardsGroup.remove(boardCardsGroup.children[0]);
+            }
+            const visiblePosts = boardData.posts.slice(0, 6);
+            visiblePosts.forEach((post, idx) => {
+                const col = idx % 3;
+                const row = Math.floor(idx / 3);
+                const tex = makeTextTexture(post.title, '#fef9c3', '#1e293b', 28, 360, 180);
+                const card = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2.6, 1.05),
+                    new THREE.MeshBasicMaterial({ map: tex })
+                );
+                card.position.set(-3.1 + col * 3.1, 0.55 - row * 1.15, 0);
+                boardCardsGroup.add(card);
+            });
+        }
+
+        function buildCorridorZone() {
+            const g = zoneGroups.corridor;
+            // 요청 반영: 복도 바닥은 따뜻한 갈색 나무 마루
+            const floor = new THREE.Mesh(
+                new THREE.BoxGeometry(10, 0.2, 34),
+                new THREE.MeshStandardMaterial({ color: 0xb07d4f, roughness: 0.7 })
+            );
+            floor.position.set(0, -0.1, 0);
+            floor.receiveShadow = true;
+            g.add(floor);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9 });
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 34), wallMat);
+            leftWall.position.set(-5, 2.25, 0);
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.4, 4.5, 34), wallMat);
+            rightWall.position.set(5, 2.25, 0);
+            g.add(leftWall, rightWall);
+
+            // 3단 입체 계단
+            for (let s = 0; s < 3; s++) {
+                const step = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.6, 0.25 * (s + 1), 0.7),
+                    new THREE.MeshStandardMaterial({ color: 0x8c5e35 })
+                );
+                step.position.set(-2.5, 0.125 * (s + 1), -8 + s * 0.7);
+                g.add(step);
+            }
+
+            // 원통형 엘리베이터 부스
+            const elev = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.4, 1.4, 3.6, 24),
+                new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.3 })
+            );
+            elev.position.set(2.8, 1.8, -6.5);
+            g.add(elev);
+
+            // 다른 교실 문 & 선생님 NPC들
+            const doorSpecs = [
+                { z: -2, label: '2-1 국어 · 박지훈 쌤', npc: 'koreanTeacher', color: 0x2563eb },
+                { z: 4, label: '2-2 과학 · 이수진 쌤', npc: 'scienceTeacher', color: 0x0d9488 },
+                { z: 10, label: '교무실 · 최현우 교감쌤', npc: 'vicePrincipal', color: 0x4f46e5 }
+            ];
+            doorSpecs.forEach(d => {
+                const sign = new THREE.Mesh(
+                    new THREE.PlaneGeometry(2.4, 0.55),
+                    new THREE.MeshBasicMaterial({ map: makeTextTexture(d.label, '#1e293b', '#ffffff', 24, 512, 128) })
+                );
+                sign.position.set(-4.75, 2.6, d.z);
+                sign.rotation.y = Math.PI / 2;
+                g.add(sign);
+
+                const npcMesh = createNpcMesh(d.label, d.color);
+                npcMesh.position.set(-3.2, 0, d.z);
+                npcMesh.rotation.y = Math.PI / 2;
+                g.add(npcMesh);
+
+                interactables.push({
+                    zone: 'corridor',
+                    pos: new THREE.Vector3(-3.0, 0, d.z),
+                    radius: 2.6,
+                    prompt: `${d.label}과 대화하기`,
+                    action: () => openNpcModal(d.npc)
+                });
+            });
+
+            // 계단/엘베 -> 1층 운동장 이동
+            interactables.push({
+                zone: 'corridor',
+                pos: new THREE.Vector3(2.2, 0, -6.5),
+                radius: 2.6,
+                prompt: '엘리베이터/계단으로 1층 운동장·편의점 가기',
+                action: () => switchZone('yard', 0, 0, 10)
+            });
+
+            // 복도 -> 역사교실 복귀
+            interactables.push({
+                zone: 'corridor',
+                pos: new THREE.Vector3(3.8, 0, 12),
+                radius: 2.8,
+                prompt: '2-3 역사 체험교실로 돌아가기',
+                action: () => switchZone('classroom', 8.5, 0, 2.5)
+            });
+        }
+
+        function buildYardZone() {
+            const g = zoneGroups.yard;
+            // 잔디 운동장
+            const grass = new THREE.Mesh(
+                new THREE.PlaneGeometry(54, 54),
+                new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.9 })
+            );
+            grass.rotation.x = -Math.PI / 2;
+            grass.receiveShadow = true;
+            g.add(grass);
+
+            // 학교 건물 외벽 & 나무(원통 기둥 + 구체/원뿔 수관으로 입체 표현)
+            const schoolBlock = new THREE.Mesh(
+                new THREE.BoxGeometry(16, 7, 6),
+                new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+            );
+            schoolBlock.position.set(-8, 3.5, 15);
+            g.add(schoolBlock);
+
+            const treePositions = [[-16, -8], [16, -12], [-18, 6], [17, 9]];
+            treePositions.forEach(([tx, tz]) => {
+                const trunk = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.35, 0.45, 2.2, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x78350f })
+                );
+                trunk.position.set(tx, 1.1, tz);
+                const crown = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.6, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: 0x15803d })
+                );
+                crown.position.set(tx, 2.9, tz);
+                g.add(trunk, crown);
+            });
+
+            // 해빛24 편의점 건물 (우측 전방)
+            const storeBuilding = new THREE.Mesh(
+                new THREE.BoxGeometry(9, 4.2, 7.5),
+                new THREE.MeshStandardMaterial({ color: 0xfef3c7 })
+            );
+            storeBuilding.position.set(9.5, 2.1, -6);
+            const storeSign = new THREE.Mesh(
+                new THREE.PlaneGeometry(4.2, 0.9),
+                new THREE.MeshBasicMaterial({ map: makeTextTexture('해빛24 편의점', '#047857', '#fef08a', 34, 512, 128) })
+            );
+            storeSign.position.set(9.5, 3.6, -2.2);
+            g.add(storeBuilding, storeSign);
+
+            interactables.push({
+                zone: 'yard',
+                pos: new THREE.Vector3(9.5, 0, -2.0),
+                radius: 3.0,
+                prompt: '해빛24 편의점 안으로 들어가기',
+                action: () => switchZone('store', 0, 0, 5.2)
+            });
+
+            interactables.push({
+                zone: 'yard',
+                pos: new THREE.Vector3(-4, 0, 11.5),
+                radius: 3.2,
+                prompt: '학교 복도로 올라가기',
+                action: () => switchZone('corridor', 0, 0, 8)
+            });
+        }
+
+        function buildStoreZone() {
+            const g = zoneGroups.store;
+            const floor = new THREE.Mesh(
+                new THREE.PlaneGeometry(12, 13),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+            );
+            floor.rotation.x = -Math.PI / 2;
+            g.add(floor);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xecfdf5 });
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 4, 0.3), wallMat);
+            backWall.position.set(0, 2, -6.5);
+            const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 13), wallMat);
+            leftWall.position.set(-6, 2, 0);
+            const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4, 13), wallMat);
+            rightWall.position.set(6, 2, 0);
+            g.add(backWall, leftWall, rightWall);
+
+            // 진열대 & 계산대
+            const counter = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 1.0, 1.1),
+                new THREE.MeshStandardMaterial({ color: 0x059669 })
+            );
+            counter.position.set(-2.5, 0.5, -2.2);
+            const shelf = new THREE.Mesh(
+                new THREE.BoxGeometry(1.2, 2.1, 5.5),
+                new THREE.MeshStandardMaterial({ color: 0x334155 })
+            );
+            shelf.position.set(4.2, 1.05, -1.5);
+            g.add(counter, shelf);
+
+            // 편의점 알바생 NPC
+            const clerkMesh = createNpcMesh('해빛24 알바생', 0x10b981);
+            clerkMesh.position.set(-2.5, 0, -3.3);
+            g.add(clerkMesh);
+
+            interactables.push({
+                zone: 'store',
+                pos: new THREE.Vector3(-2.5, 0, -1.2),
+                radius: 3.0,
+                prompt: '해빛24 알바생과 대화 · 간식 구매하기',
+                action: () => openNpcModal('clerk')
+            });
+
+            interactables.push({
+                zone: 'store',
+                pos: new THREE.Vector3(0, 0, 5.8),
+                radius: 2.8,
+                prompt: '편의점에서 운동장으로 나가기',
+                action: () => switchZone('yard', 9.5, 0, -0.5)
+            });
+        }
+
+        function switchZone(nextZone, x, y, z) {
+            currentZone = nextZone;
+            Object.entries(zoneGroups).forEach(([key, grp]) => {
+                grp.visible = (key === nextZone);
+            });
+            const zoneLabels = {
+                classroom: ['역사 체험교실 (2-3)', '미니맵 · 역사교실'],
+                corridor: ['학교 복도 · 계단/엘베', '미니맵 · 학교 복도'],
+                yard: ['해빛중학교 운동장', '미니맵 · 운동장'],
+                store: ['해빛24 편의점 내부', '미니맵 · 해빛24']
+            };
+            const [badgeText, mapTitle] = zoneLabels[nextZone] || ['해빛중학교', '미니맵'];
+            document.getElementById('zone-badge').textContent = badgeText;
+            document.getElementById('minimap-title').textContent = mapTitle;
+            scene.background = new THREE.Color(nextZone === 'yard' ? 0x7dd3fc : 0x1e293b);
+
+            if (typeof playerPos !== 'undefined') {
+                playerPos.set(x, y, z);
+            }
+            if (typeof velY !== 'undefined') {
+                velY = 0;
+            }
+            showToast(`${badgeText} 구역으로 이동했어요!`);
+        }
+
+        const playerPos = new THREE.Vector3(0, 0, 6.5);
+        let velY = 0;
+
+        buildClassroomZone();
+        buildCorridorZone();
+        buildYardZone();
+        buildStoreZone();
+        switchZone('classroom', 0, 0, 6.5);
+
+        // ==========================================
+        // 9. 이동, 시점 회전(클릭/드래그/포인터락) & 미니맵
+        // ==========================================
+        let yaw = 0;
+        let pitch = 0;
+        let isDragging = false;
+        let lastPointerX = 0;
+        let lastPointerY = 0;
+        const keys = {};
+
+        function requestPointerLockSafe() {
+            const el = renderer.domElement;
+            if (el && el.requestPointerLock && document.pointerLockElement !== el) {
+                try {
+                    const promise = el.requestPointerLock();
+                    if (promise && promise.catch) promise.catch(() => {});
+                } catch (e) {}
             }
         }
 
-        function triggerInteraction() {
-            if (isModalOpen) return;
-            if (activeInteractable && typeof activeInteractable.callback === 'function') {
-                activeInteractable.callback();
-            } else {
-                showToast('💡 가까이 다가가 조준점이 노랗게 변할 때 [F] 키를 눌러보세요!');
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyF') {
+                const startVisible = !document.getElementById('start-screen').classList.contains('hidden');
+                const anyModalOpen = ['artifact-modal', 'npc-modal', 'bag-modal', 'board-modal', 'share-modal']
+                    .some(id => !document.getElementById(id).classList.contains('hidden'));
+                if (!startVisible && !anyModalOpen && activeInteractable) {
+                    activeInteractable.action();
+                }
             }
-        }
+        });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+        });
+
+        renderer.domElement.addEventListener('mousedown', e => {
+            if (!document.getElementById('start-screen').classList.contains('hidden')) return;
+            isDragging = true;
+            lastPointerX = e.clientX;
+            lastPointerY = e.clientY;
+            if (document.pointerLockElement !== renderer.domElement) {
+                requestPointerLockSafe();
+            }
+        });
+
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        window.addEventListener('mousemove', e => {
+            if (document.pointerLockElement === renderer.domElement) {
+                yaw -= e.movementX * 0.0024;
+                pitch -= e.movementY * 0.0022;
+            } else if (isDragging) {
+                const dx = e.clientX - lastPointerX;
+                const dy = e.clientY - lastPointerY;
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                yaw -= dx * 0.0045;
+                pitch -= dy * 0.004;
+            }
+            pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
+        });
+
+        let activeInteractable = null;
+        const minimapCanvas = document.getElementById('minimap-canvas');
+        const minimapCtx = minimapCanvas.getContext('2d');
+        const clock = new THREE.Clock();
 
         function drawMinimap() {
-            const canvas = document.getElementById('minimap-canvas');
-            if (!canvas || !camera) return;
-            const ctx = canvas.getContext('2d');
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const w = minimapCanvas.width;
+            const h = minimapCanvas.height;
+            minimapCtx.clearRect(0, 0, w, h);
+            minimapCtx.fillStyle = '#0f172a';
+            minimapCtx.fillRect(0, 0, w, h);
 
-            const pad = 10;
-            const innerW = canvas.width - pad * 2;
-            const innerH = canvas.height - pad * 2;
+            // 구역 외곽선
+            minimapCtx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+            minimapCtx.lineWidth = 1.5;
+            minimapCtx.strokeRect(14, 14, w - 28, h - 28);
 
-            ctx.fillStyle = '#334155';
-            ctx.fillRect(pad, pad, innerW, innerH);
+            const scale = currentZone === 'yard' ? 2.4 : 4.6;
+            const px = Math.max(18, Math.min(w - 18, w / 2 + playerPos.x * scale));
+            const py = Math.max(18, Math.min(h - 18, h / 2 + playerPos.z * scale));
 
-            ctx.fillStyle = '#fbbf24';
-            ctx.fillRect(pad + innerW * 0.25, pad + 2, innerW * 0.5, 4);
+            // 시선 방향 삼각형
+            const forwardX = -Math.sin(yaw);
+            const forwardZ = -Math.cos(yaw);
+            minimapCtx.strokeStyle = '#fbbf24';
+            minimapCtx.beginPath();
+            minimapCtx.moveTo(px, py);
+            minimapCtx.lineTo(px + forwardX * 14, py + forwardZ * 14);
+            minimapCtx.stroke();
 
-            ctx.fillStyle = '#f97316';
-            ctx.fillRect(pad + innerW * 0.25, pad + innerH - 6, innerW * 0.5, 4);
+            // 플레이어 위치 점
+            minimapCtx.fillStyle = '#38bdf8';
+            minimapCtx.beginPath();
+            minimapCtx.arc(px, py, 4.5, 0, Math.PI * 2);
+            minimapCtx.fill();
 
-            const px = pad + ((camera.position.x + ROOM_WIDTH / 2) / ROOM_WIDTH) * innerW;
-            const pz = pad + ((camera.position.z + ROOM_DEPTH / 2) / ROOM_DEPTH) * innerH;
-
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.arc(px, pz, 4.5, 0, Math.PI * 2);
-            ctx.fill();
-
-            const dirX = -Math.sin(yaw);
-            const dirZ = -Math.cos(yaw);
-            ctx.strokeStyle = '#fef08a';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.moveTo(px, pz);
-            ctx.lineTo(px + dirX * 11, pz + dirZ * 11);
-            ctx.stroke();
+            document.getElementById('minimap-coords').textContent = `${Math.round(playerPos.x)}, ${Math.round(playerPos.z)}`;
         }
 
-        function enterClassroom() {
-            document.getElementById('start-overlay').classList.add('hidden');
-            isModalOpen = false;
-            try {
-                if (renderer && renderer.domElement && renderer.domElement.requestPointerLock) {
-                    renderer.domElement.requestPointerLock();
-                }
-            } catch (e) {}
-            showToast('🏫 교실에 입장했습니다! WASD로 이동하고 F 키로 상호작용하세요.');
-        }
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
 
-        function mobileMove(dir, pressed) {
-            if (dir === 'forward') moveState.forward = pressed;
-            if (dir === 'backward') moveState.backward = pressed;
-            if (dir === 'left') moveState.left = pressed;
-            if (dir === 'right') moveState.right = pressed;
-        }
+            const anyModalOpen = !document.getElementById('start-screen').classList.contains('hidden') ||
+                ['artifact-modal', 'npc-modal', 'bag-modal', 'board-modal', 'share-modal']
+                    .some(id => !document.getElementById(id).classList.contains('hidden'));
 
-        function setupControls() {
-            window.addEventListener('keydown', (e) => {
-                if (isModalOpen) {
-                    if (e.key === 'Escape') closeAllModals();
-                    return;
-                }
-                const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
-                if (tag === 'input' || tag === 'textarea') return;
+            if (!anyModalOpen) {
+                const isRunning = keys['ShiftLeft'] || keys['ShiftRight'];
+                const speed = isRunning ? 9.5 : 5.5;
+                const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+                const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+                const moveDir = new THREE.Vector3();
 
-                switch (e.code) {
-                    case 'KeyW':
-                    case 'ArrowUp':
-                        moveState.forward = true;
-                        break;
-                    case 'KeyS':
-                    case 'ArrowDown':
-                        moveState.backward = true;
-                        break;
-                    case 'KeyA':
-                    case 'ArrowLeft':
-                        moveState.left = true;
-                        break;
-                    case 'KeyD':
-                    case 'ArrowRight':
-                        moveState.right = true;
-                        break;
-                    case 'Space':
-                        e.preventDefault();
-                        if (isGrounded) {
-                            velocityY = 5.4;
-                            isGrounded = false;
-                        }
-                        break;
-                    case 'KeyF':
-                        e.preventDefault();
-                        triggerInteraction();
-                        break;
-                }
-            });
+                if (keys['KeyW'] || keys['ArrowUp']) moveDir.add(forward);
+                if (keys['KeyS'] || keys['ArrowDown']) moveDir.sub(forward);
+                if (keys['KeyD'] || keys['ArrowRight']) moveDir.add(right);
+                if (keys['KeyA'] || keys['ArrowLeft']) moveDir.sub(right);
 
-            window.addEventListener('keyup', (e) => {
-                switch (e.code) {
-                    case 'KeyW':
-                    case 'ArrowUp':
-                        moveState.forward = false;
-                        break;
-                    case 'KeyS':
-                    case 'ArrowDown':
-                        moveState.backward = false;
-                        break;
-                    case 'KeyA':
-                    case 'ArrowLeft':
-                        moveState.left = false;
-                        break;
-                    case 'KeyD':
-                    case 'ArrowRight':
-                        moveState.right = false;
-                        break;
-                }
-            });
-
-            renderer.domElement.addEventListener('click', () => {
-                const startHidden = document.getElementById('start-overlay').classList.contains('hidden');
-                if (!isModalOpen && startHidden && document.pointerLockElement !== renderer.domElement) {
-                    try {
-                        renderer.domElement.requestPointerLock();
-                    } catch (e) {}
-                }
-            });
-
-            document.addEventListener('mousemove', (e) => {
-                if (isModalOpen) return;
-                if (document.pointerLockElement === renderer.domElement) {
-                    const sensitivity = 0.0022;
-                    yaw -= e.movementX * sensitivity;
-                    pitch -= e.movementY * sensitivity;
-                    pitch = Math.max(-Math.PI / 2.2, Math.min(Math.PI / 2.2, pitch));
-                    camera.rotation.y = yaw;
-                    camera.rotation.x = pitch;
-                }
-            });
-
-            window.addEventListener('resize', () => {
-                if (!camera || !renderer) return;
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            });
-        }
-
-        function animateClassroom() {
-            requestAnimationFrame(animateClassroom);
-            const now = performance.now();
-            const dt = Math.min((now - prevTime) / 1000, 0.05);
-            prevTime = now;
-
-            if (!isModalOpen && camera) {
-                const moveSpeed = 5.2;
-                const forwardInput = (moveState.forward ? 1 : 0) - (moveState.backward ? 1 : 0);
-                const rightInput = (moveState.right ? 1 : 0) - (moveState.left ? 1 : 0);
-
-                const forwardVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-                const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-
-                const wishDir = new THREE.Vector3()
-                    .addScaledVector(forwardVec, forwardInput)
-                    .addScaledVector(rightVec, rightInput);
-
-                if (wishDir.lengthSq() > 0) {
-                    wishDir.normalize();
-                    const stepX = wishDir.x * moveSpeed * dt;
-                    const stepZ = wishDir.z * moveSpeed * dt;
-
-                    if (!checkCollision(camera.position.x + stepX, camera.position.z)) {
-                        camera.position.x += stepX;
-                    }
-                    if (!checkCollision(camera.position.x, camera.position.z + stepZ)) {
-                        camera.position.z += stepZ;
-                    }
+                if (moveDir.lengthSq() > 0) {
+                    moveDir.normalize();
+                    playerPos.addScaledVector(moveDir, speed * dt);
                 }
 
-                velocityY -= 14.0 * dt;
-                camera.position.y += velocityY * dt;
-                if (camera.position.y <= EYE_HEIGHT) {
-                    camera.position.y = EYE_HEIGHT;
-                    velocityY = 0;
-                    isGrounded = true;
+                if (keys['Space'] && playerPos.y <= 0.01) {
+                    velY = 6.2;
+                }
+                velY -= 16 * dt;
+                playerPos.y += velY * dt;
+                if (playerPos.y < 0) {
+                    playerPos.y = 0;
+                    velY = 0;
                 }
 
-                updateInteractableTarget();
-                drawMinimap();
+                // 구역별 이동 경계 제한
+                const bounds = {
+                    classroom: [10.2, 11.2],
+                    corridor: [4.2, 15.5],
+                    yard: [24, 24],
+                    store: [5.2, 5.7]
+                };
+                const [bx, bz] = bounds[currentZone] || [10, 10];
+                playerPos.x = Math.max(-bx, Math.min(bx, playerPos.x));
+                playerPos.z = Math.max(-bz, Math.min(bz, playerPos.z));
             }
 
-            if (renderer && scene && camera) {
-                renderer.render(scene, camera);
+            camera.position.set(playerPos.x, playerPos.y + 1.65, playerPos.z);
+            const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+            camera.quaternion.setFromEuler(euler);
+
+            // 근처 상호작용 대상 탐색
+            activeInteractable = null;
+            let bestDist = Infinity;
+            interactables.forEach(item => {
+                if (item.zone !== currentZone) return;
+                const dx = item.pos.x - playerPos.x;
+                const dz = item.pos.z - playerPos.z;
+                const dist = Math.hypot(dx, dz);
+                if (dist <= item.radius && dist < bestDist) {
+                    bestDist = dist;
+                    activeInteractable = item;
+                }
+            });
+
+            const promptEl = document.getElementById('interact-prompt');
+            const crosshairEl = document.getElementById('crosshair');
+            if (activeInteractable) {
+                promptEl.classList.remove('hidden');
+                document.getElementById('interact-text').textContent = activeInteractable.prompt;
+                crosshairEl.classList.add('active');
+            } else {
+                promptEl.classList.add('hidden');
+                crosshairEl.classList.remove('active');
             }
+
+            drawMinimap();
+            renderer.render(scene, camera);
         }
 
-        /* ============================================================================
-           6. 초기화 실행
-        ============================================================================ */
-        window.addEventListener('DOMContentLoaded', () => {
-            try {
-                const urlParams = new URLSearchParams(window.location.search);
-                const roomFromUrl = urlParams.get('room');
-                if (roomFromUrl && roomFromUrl.trim()) {
-                    currentRoomCode = roomFromUrl.trim().toUpperCase().slice(0, 16);
-                }
-            } catch (e) {}
-
-            const savedNick = localStorage.getItem('hist_classroom_nick');
-            if (savedNick) {
-                document.getElementById('nickname-input').value = savedNick;
-            }
-
-            syncRoomUrlState();
-            loadBoardData();
-            initClassroomScene();
-            setupControls();
-            animateClassroom();
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
         });
+
+        updateHudCounts();
+        animate();
     </script>
 </body>
 </html>
